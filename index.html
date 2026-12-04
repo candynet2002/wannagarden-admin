@@ -7,6 +7,7 @@
   <link rel="manifest" href="manifest.json">
   <link rel="icon" type="image/png" href="app-icon.png">
   <link rel="apple-touch-icon" href="app-icon.png">
+  <meta name="theme-color" content="#1e3a8a">
   <link href="https://googleapis.com" rel="stylesheet">
   <style>
     * { box-sizing: border-box; font-family: 'Prompt', sans-serif; }
@@ -17,10 +18,48 @@
     .header h2 { margin: 0; font-size: 18px; }
     .login-box { max-width: 360px; margin: 40px auto; background: #fff; padding: 25px; border-radius: 14px; text-align: center; box-shadow: 0 4px 15px rgba(0,0,0,0.08); }
     .login-box input { width: 100%; padding: 12px; font-size: 18px; text-align: center; border: 1px solid #cbd5e1; border-radius: 8px; margin: 12px 0; }
-    .summary-cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 15px; }
-    .card { background: #fff; padding: 14px; border-radius: 10px; box-shadow: 0 2px 8px rgba(0,0,0,0.05); text-align: center; }
-    .card-title { font-size: 12px; color: #64748b; }
-    .card-val { font-size: 18px; font-weight: 700; color: #1e3a8a; margin-top: 4px; }
+
+    /* โครงสร้างการจัดวางการ์ด 4 ใบ (กะทัดรัด เรียบง่าย) */
+    .status-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+      margin-bottom: 16px;
+    }
+    .status-card {
+      background: #ffffff;
+      border: 1.5px solid #e2e8f0;
+      border-radius: 10px;
+      padding: 10px 6px;
+      text-align: center;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      user-select: none;
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+    }
+    .status-card:active { transform: scale(0.96); }
+    .status-card .label { font-size: 12px; color: #64748b; font-weight: 500; margin-bottom: 4px; white-space: nowrap; }
+    .status-card .count { font-size: 18px; font-weight: 700; color: #1e293b; line-height: 1.2; }
+
+    /* สีไฮไลต์เมื่อกดเลือกการ์ดแต่ละใบ (Active) */
+    .status-card.active.pending { border-color: #f59e0b; background-color: #fffbeb; }
+    .status-card.active.pending .count { color: #d97706; }
+
+    .status-card.active.confirmed { border-color: #10b981; background-color: #ecfdf5; }
+    .status-card.active.confirmed .count { color: #059669; }
+
+    .status-card.active.cancelled { border-color: #ef4444; background-color: #fef2f2; }
+    .status-card.active.cancelled .count { color: #dc2626; }
+
+    .status-card.active.all { border-color: #1e3a8a; background-color: #eff6ff; }
+    .status-card.active.all .count { color: #1e3a8a; }
+
+    @media (max-width: 380px) {
+      .status-card { padding: 8px 4px; }
+      .status-card .label { font-size: 11px; }
+      .status-card .count { font-size: 16px; }
+    }
+
     .booking-item { background: #fff; border-radius: 12px; padding: 15px; margin-bottom: 12px; box-shadow: 0 2px 8px rgba(0,0,0,0.05); border-left: 5px solid #cbd5e1; }
     .booking-item.pending { border-left-color: #f59e0b; }
     .booking-item.confirmed { border-left-color: #16a34a; }
@@ -74,7 +113,7 @@
   </style>
 </head>
 
-<body>
+  <body>
 <div class="container">
   <div id="loginSection" class="login-box">
     <img src="logo.png" style="width:80px;height:80px;object-fit:contain;">
@@ -93,10 +132,30 @@
       <button class="btn" style="background:#fff;color:#1e3a8a;" onclick="loadBookings()">🔄 รีเฟรช</button>
     </div>
 
-    <div class="summary-cards">
-      <div class="card"><div class="card-title">รออนุมัติ</div><div class="card-val" id="statPending" style="color:#d97706;">0</div></div>
-      <div class="card"><div class="card-title">ยืนยันแล้ว</div><div class="card-val" id="statConfirmed" style="color:#16a34a;">0</div></div>
-      <div class="card"><div class="card-title">ยอดรับชำระแล้ว (บ.)</div><div class="card-val" id="statIncome">0</div></div>
+    <div class="status-grid">
+      <!-- 1. รอการอนุมัติ -->
+      <div class="status-card pending active" onclick="filterBookings('pending', this)">
+        <div class="label">รออนุมัติ</div>
+        <div class="count" id="count-pending">0</div>
+      </div>
+
+      <!-- 2. ยืนยันแล้ว -->
+      <div class="status-card confirmed" onclick="filterBookings('confirmed', this)">
+        <div class="label">ยืนยันแล้ว</div>
+        <div class="count" id="count-confirmed">0</div>
+      </div>
+
+      <!-- 3. ยกเลิก -->
+      <div class="status-card cancelled" onclick="filterBookings('cancelled', this)">
+        <div class="label">ยกเลิก</div>
+        <div class="count" id="count-cancelled">0</div>
+      </div>
+
+      <!-- 4. รวมทั้งหมด -->
+      <div class="status-card all" onclick="filterBookings('all', this)">
+        <div class="label">ทั้งหมด</div>
+        <div class="count" id="count-all">0</div>
+      </div>
     </div>
 
     <div id="bookingList"></div>
@@ -180,14 +239,14 @@
   </div>
 </div>
 
-<script>
-  // ชื่อซับโดเมนของระบบจองหลักบน Render (หากเปลี่ยนชื่อ URL ให้แก้เฉพาะคำในเครื่องหมายคำพูดนี้)
+ <script>
   const SUB_DOMAIN = 'wannagarden-booking';
   const API_BASE_URL = 'https://' + SUB_DOMAIN + '.onrender.com';
 
   let currentPin = '';
   let allBookings = [];
   let selectedBookingIdx = null;
+  let currentFilter = 'pending';
 
   async function loadBookings() {
     const pin = currentPin || document.getElementById('pinInput').value.trim();
@@ -205,21 +264,64 @@
       allBookings = result.bookings;
       document.getElementById('loginSection').style.display = 'none';
       document.getElementById('adminSection').style.display = 'block';
-      renderAdminList();
+
+      updateSummaryCards(allBookings);
+      const activeCard = document.querySelector(`.status-card.${currentFilter}`);
+      filterBookings(currentFilter, activeCard);
     } catch (e) {
       alert('โหลดข้อมูลไม่สำเร็จ กรุณาตรวจสอบการเชื่อมต่อเซิร์ฟเวอร์');
     }
   }
 
-  function renderAdminList() {
-    let pending = 0, confirmed = 0, income = 0;
+  function updateSummaryCards(bookings) {
+    const pendingCount = bookings.filter(b => b.status === 'pending').length;
+    const confirmedCount = bookings.filter(b => b.status === 'confirmed').length;
+    const cancelledCount = bookings.filter(b => b.status === 'cancelled').length;
+    const allCount = bookings.length;
+
+    document.getElementById('count-pending').innerText = pendingCount;
+    document.getElementById('count-confirmed').innerText = confirmedCount;
+    document.getElementById('count-cancelled').innerText = cancelledCount;
+    document.getElementById('count-all').innerText = allCount;
+  }
+
+  function filterBookings(statusType, element) {
+    currentFilter = statusType;
+
+    document.querySelectorAll('.status-card').forEach(card => card.classList.remove('active'));
+    if (element) element.classList.add('active');
+
+    const mappedBookings = allBookings.map((b, index) => ({ ...b, originalIdx: index }));
+    let filteredList = [];
+
+    if (statusType === 'pending') {
+      filteredList = mappedBookings.filter(b => b.status === 'pending');
+    } else if (statusType === 'confirmed') {
+      filteredList = mappedBookings.filter(b => b.status === 'confirmed');
+    } else if (statusType === 'cancelled') {
+      filteredList = mappedBookings.filter(b => b.status === 'cancelled');
+    } else {
+      filteredList = mappedBookings;
+    }
+
+    renderBookingList(filteredList);
+  }
+
+  function renderBookingList(list) {
     const listDiv = document.getElementById('bookingList');
     listDiv.innerHTML = '';
 
-    allBookings.forEach((b, idx) => {
-      if (b.status === 'pending') pending++;
-      if (b.status === 'confirmed') { confirmed++; income += Number(b.paidAmount || 0); }
+    if (list.length === 0) {
+      listDiv.innerHTML = `
+        <div style="text-align:center; padding:30px 15px; background:#fff; border-radius:12px; color:#64748b; font-size:14px;">
+          ไม่มีรายการในหมวดหมู่นี้
+        </div>
+      `;
+      return;
+    }
 
+    list.forEach((b) => {
+      const idx = b.originalIdx;
       const statusText = b.status === 'pending' ? 'รออนุมัติ' : (b.status === 'confirmed' ? 'ยืนยันแล้ว' : 'ยกเลิก');
       const slipBtn = (b.slipUrl && b.slipUrl !== 'ไม่มีสลิป') ? `<a href="${b.slipUrl}" target="_blank" class="btn btn-slip">🧾 ดูสลิป</a>` : '';
 
@@ -243,10 +345,6 @@
         </div>
       `;
     });
-
-    document.getElementById('statPending').innerText = pending;
-    document.getElementById('statConfirmed').innerText = confirmed;
-    document.getElementById('statIncome').innerText = income.toLocaleString();
   }
 
   async function confirmBooking(idx) {
@@ -296,6 +394,7 @@
     text += parseInt(fraction) === 0 ? 'ถ้วน' : convert(fraction) + 'สตางค์';
     return `( ${text} )`;
   }
+
   function formatShortThaiDate(dateObj) {
     const shortMonths = ['มค.', 'กพ.', 'มีค.', 'เมย.', 'พค.', 'มิย.', 'กค.', 'สค.', 'กย.', 'ตค.', 'พย.', 'ธค.'];
     return `${dateObj.getDate()} ${shortMonths[dateObj.getMonth()]} ${dateObj.getFullYear() + 543}`;
@@ -332,7 +431,6 @@
     document.getElementById('modalBillDate').value = `${yyyy}-${mm}-${dd}`;
   }
 
-  // สร้างใบเสร็จและล็อกเลขที่บิลถาวรกับฐานข้อมูล
   async function confirmAndPrint() {
     const b = allBookings[selectedBookingIdx];
     const billDateVal = document.getElementById('modalBillDate').value;
@@ -364,7 +462,9 @@
         }
         finalBillNo = result.billNo;
         b.billNo = finalBillNo;
-        renderAdminList();
+
+        const activeCard = document.querySelector(`.status-card.${currentFilter}`);
+        filterBookings(currentFilter, activeCard);
       }
 
       const billDateObj = new Date(billDateVal);
@@ -418,10 +518,12 @@
     }
   }
 
-  // ลงทะเบียน Service Worker เพื่อให้ Chrome ขึ้นปุ่มติดตั้งแอปบนมือถือ
   if ('serviceWorker' in navigator) {
-    navigator.serviceWorker.register('sw.js');
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('sw.js');
+    });
   }
 </script>
 </body>
 </html>
+   

@@ -9,6 +9,7 @@
   <link rel="apple-touch-icon" href="app-icon.png">
   <meta name="theme-color" content="#1e3a8a">
   <link href="https://googleapis.com" rel="stylesheet">
+
   <style>
     * { box-sizing: border-box; font-family: 'Prompt', sans-serif; }
     body { background: #f1f5f9; margin: 0; padding: 15px; color: #1e293b; }
@@ -352,6 +353,7 @@
     <div>พิมพ์เมื่อ: <span id="repPrintTime"></span></div>
     <div>ผู้จัดทำรายงาน: __________________________</div>
   </div>
+</div>
 <script>
   const SUB_DOMAIN = 'wannagarden-booking';
   const API_BASE_URL = 'https://' + SUB_DOMAIN + '.onrender.com';
@@ -365,6 +367,14 @@
   async function loadBookings() {
     const pin = currentPin || document.getElementById('pinInput').value.trim();
     if (!pin) return alert('กรุณากรอกรหัส PIN');
+
+    const loginBtn = document.querySelector('#loginSection .btn-primary');
+    const oldBtnText = loginBtn ? loginBtn.innerText : 'เข้าสู่ระบบ';
+    if (loginBtn) {
+      loginBtn.innerText = '⏳ กำลังเชื่อมต่อเซิร์ฟเวอร์...';
+      loginBtn.disabled = true;
+    }
+
     try {
       const res = await fetch(`${API_BASE_URL}/api/admin/bookings`, {
         method: 'POST',
@@ -383,9 +393,15 @@
       const activeCard = document.querySelector(`.status-card.${currentFilter}`);
       filterBookings(currentFilter, activeCard);
     } catch (e) {
-      alert('โหลดข้อมูลไม่สำเร็จ กรุณาตรวจสอบการเชื่อมต่อเซิร์ฟเวอร์');
+      alert('โหลดข้อมูลไม่สำเร็จ: ' + e.message);
+    } finally {
+      if (loginBtn) {
+        loginBtn.innerText = oldBtnText;
+        loginBtn.disabled = false;
+      }
     }
   }
+
 
   function updateSummaryCards(bookings) {
     document.getElementById('count-pending').innerText = bookings.filter(b => b.status === 'pending').length;

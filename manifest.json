@@ -1,13 +1,19 @@
 {
-  "name": "Wanna Garden Resort",
-  "short_name": "Wanna Garden",
+  "name": "Staff WN - Wanna Garden Resort",
+  "short_name": "Staff WN",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#ffffff",
-  "theme_color": "#ffffff",
+  "theme_color": "#1e3a8a",
   "icons": [
     {
-      "src": "/logo.png",
+      "src": "app-icon.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "app-icon.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any maskable"

@@ -1,0 +1,427 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Staff WN - Wanna Garden</title>
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" type="image/png" href="app-icon.png">
+  <link rel="apple-touch-icon" href="app-icon.png">
+  <link href="https://googleapis.com" rel="stylesheet">
+  <style>
+    * { box-sizing: border-box; font-family: 'Prompt', sans-serif; }
+    body { background: #f1f5f9; margin: 0; padding: 15px; color: #1e293b; }
+    .container { max-width: 900px; margin: 0 auto; }
+    .header { background: #1e3a8a; color: #fff; padding: 15px 20px; border-radius: 12px; display: flex; align-items: center; gap: 15px; margin-bottom: 15px; }
+    .header img { width: 55px; height: 55px; background: #fff; border-radius: 50%; padding: 4px; object-fit: contain; }
+    .header h2 { margin: 0; font-size: 18px; }
+    .login-box { max-width: 360px; margin: 40px auto; background: #fff; padding: 25px; border-radius: 14px; text-align: center; box-shadow: 0 4px 15px rgba(0,0,0,0.08); }
+    .login-box input { width: 100%; padding: 12px; font-size: 18px; text-align: center; border: 1px solid #cbd5e1; border-radius: 8px; margin: 12px 0; }
+    .summary-cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 15px; }
+    .card { background: #fff; padding: 14px; border-radius: 10px; box-shadow: 0 2px 8px rgba(0,0,0,0.05); text-align: center; }
+    .card-title { font-size: 12px; color: #64748b; }
+    .card-val { font-size: 18px; font-weight: 700; color: #1e3a8a; margin-top: 4px; }
+    .booking-item { background: #fff; border-radius: 12px; padding: 15px; margin-bottom: 12px; box-shadow: 0 2px 8px rgba(0,0,0,0.05); border-left: 5px solid #cbd5e1; }
+    .booking-item.pending { border-left-color: #f59e0b; }
+    .booking-item.confirmed { border-left-color: #16a34a; }
+    .booking-item.cancelled { border-left-color: #ef4444; opacity: 0.7; }
+    .badge { padding: 3px 10px; border-radius: 20px; font-size: 12px; font-weight: 600; }
+    .badge.pending { background: #fef3c7; color: #b45309; }
+    .badge.confirmed { background: #dcfce7; color: #15803d; }
+    .badge.cancelled { background: #fee2e2; color: #b91c1c; }
+    .btn { padding: 8px 14px; border: none; border-radius: 6px; font-size: 13px; font-weight: 600; cursor: pointer; margin-right: 5px; margin-top: 8px; }
+    .btn-primary { background: #2563eb; color: #fff; width: 100%; padding: 12px; font-size: 15px; }
+    .btn-confirm { background: #16a34a; color: #fff; }
+    .btn-cancel { background: #ef4444; color: #fff; }
+    .btn-print { background: #0f172a; color: #fff; }
+    .btn-slip { background: #e2e8f0; color: #1e293b; text-decoration: none; display: inline-block; }
+
+    .modal-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.5); z-index: 999; justify-content: center; align-items: center; padding: 15px; }
+    .modal-box { background: #fff; padding: 20px; border-radius: 12px; width: 100%; max-width: 380px; box-shadow: 0 10px 25px rgba(0,0,0,0.2); }
+    .modal-box label { display: block; font-size: 13px; font-weight: 600; margin-top: 10px; margin-bottom: 4px; }
+    .modal-box input { width: 100%; padding: 10px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 15px; }
+
+    #printArea { display: none; }
+    .receipt-box { border: 1.5px solid #000; padding: 12px 16px; width: 100%; }
+    .r-header { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 1.5px solid #000; padding-bottom: 8px; }
+    .r-logo-info { display: flex; gap: 12px; align-items: center; }
+    .r-logo-info img { width: 62px; height: 62px; object-fit: contain; }
+    .r-title-box { text-align: right; }
+    .r-title { font-size: 18px; font-weight: 700; border: 1.5px solid #000; padding: 2px 12px; display: inline-block; margin-bottom: 4px; }
+    .r-cust { margin: 8px 0; line-height: 1.5; }
+    .r-table { width: 100%; border-collapse: collapse; margin-top: 6px; }
+    .r-table th, .r-table td { border: 1px solid #000; padding: 5px 8px; }
+    .r-table th { background: #f1f5f9; text-align: center; }
+    .r-footer { display: flex; justify-content: space-between; align-items: flex-end; margin-top: 16px; }
+
+    @media print {
+      @page { size: A5 landscape; margin: 5mm; }
+      html, body { background: #fff !important; margin: 0 !important; padding: 0 !important; width: 100% !important; height: 100% !important; overflow: hidden !important; }
+      .container, .login-box, .modal-overlay { display: none !important; }
+      #printArea { 
+        display: flex !important; 
+        justify-content: center !important;
+        align-items: center !important;
+        width: 100% !important; 
+        height: 136mm !important;
+        background: #fff; 
+        color: #000; 
+        font-size: 12px; 
+        font-family: 'Sarabun', sans-serif !important;
+      }
+      #printArea * { font-family: 'Sarabun', sans-serif !important; }
+    }
+  </style>
+</head>
+
+<body>
+<div class="container">
+  <div id="loginSection" class="login-box">
+    <img src="logo.png" style="width:80px;height:80px;object-fit:contain;">
+    <h3>ระบบหลังบ้าน Wanna Garden</h3>
+    <input type="password" id="pinInput" placeholder="กรอกรหัส PIN" maxlength="8">
+    <button class="btn btn-primary" onclick="loadBookings()">เข้าสู่ระบบ</button>
+  </div>
+
+  <div id="adminSection" style="display:none;">
+    <div class="header">
+      <img src="logo.png" alt="Logo">
+      <div style="flex:1;">
+        <h2>ระบบจัดการจองห้องพัก (Staff WN)</h2>
+        <div style="font-size:12px;opacity:0.9;">Wanna Garden Resort</div>
+      </div>
+      <button class="btn" style="background:#fff;color:#1e3a8a;" onclick="loadBookings()">🔄 รีเฟรช</button>
+    </div>
+
+    <div class="summary-cards">
+      <div class="card"><div class="card-title">รออนุมัติ</div><div class="card-val" id="statPending" style="color:#d97706;">0</div></div>
+      <div class="card"><div class="card-title">ยืนยันแล้ว</div><div class="card-val" id="statConfirmed" style="color:#16a34a;">0</div></div>
+      <div class="card"><div class="card-title">ยอดรับชำระแล้ว (บ.)</div><div class="card-val" id="statIncome">0</div></div>
+    </div>
+
+    <div id="bookingList"></div>
+  </div>
+</div>
+
+<!-- หน้าต่างเลือกวันที่ออกบิลก่อนสั่งพิมพ์ -->
+<div id="printModal" class="modal-overlay">
+  <div class="modal-box">
+    <h3 style="margin:0 0 8px 0; color:#1e3a8a;">เลือกวันที่ออกใบเสร็จ</h3>
+    <label>วันที่ออกบิล (เลือกวันออก หรือวันปัจจุบันได้):</label>
+    <input type="date" id="modalBillDate">
+    <div style="margin-top:6px;">
+      <button type="button" class="btn" style="background:#e2e8f0; color:#0f172a; font-size:12px; padding:4px 8px;" onclick="setBillDateToCheckout()">ใช้วันที่ลูกค้าออก (Check-out)</button>
+      <button type="button" class="btn" style="background:#e2e8f0; color:#0f172a; font-size:12px; padding:4px 8px;" onclick="setBillDateToToday()">ใช้วันนี้</button>
+    </div>
+
+    <div style="display:flex; gap:8px; margin-top:16px;">
+      <button type="button" class="btn" style="background:#94a3b8; color:#fff; flex:1;" onclick="closePrintModal()">ยกเลิก</button>
+      <button type="button" class="btn btn-confirm" style="flex:2;" onclick="confirmAndPrint()">🖨️ สั่งพิมพ์ใบเสร็จ</button>
+    </div>
+  </div>
+</div>
+
+<!-- พื้นที่พิมพ์ใบเสร็จรับเงินขนาด A5 แนวนอน -->
+<div id="printArea">
+  <div class="receipt-box">
+    <div class="r-header">
+      <div class="r-logo-info">
+        <img src="bill-logo.png" alt="Wanna Garden Logo">
+        <div>
+          <div style="font-size:15px;font-weight:700;">วรรณา การ์เด้น รีสอร์ท</div>
+          <div>24/1 หมู่ 1 ต.เกาะตาเลี้ยง อ.ศรีสำโรง จ.สุโขทัย 64120</div>
+          <div>โทร. 088-280-4421, 086-677-8722 | เลขประจำตัวผู้เสียภาษี 3640600067784</div>
+        </div>
+      </div>
+      <div class="r-title-box">
+        <div class="r-title">ใบเสร็จรับเงิน</div>
+        <div><strong>เลขที่:</strong> <span id="pBillNo"></span></div>
+        <div><strong>วันที่:</strong> <span id="pDate"></span> | หน้า 1 / 1</div>
+      </div>
+    </div>
+
+    <div class="r-cust">
+      <div><strong>ได้รับเงินจาก:</strong> <span id="pCustName"></span></div>
+      <div><strong>ที่อยู่:</strong> <span id="pAddress"></span></div>
+      <div><strong>เลขประจำตัวผู้เสียภาษี:</strong> <span id="pTaxId"></span></div>
+    </div>
+
+    <table class="r-table">
+      <thead>
+        <tr>
+          <th style="width:8%;">ลำดับ</th>
+          <th style="width:44%;">รายการ</th>
+          <th style="width:10%;">จำนวน</th>
+          <th style="width:10%;">หน่วยนับ</th>
+          <th style="width:14%;">ราคา/หน่วย</th>
+          <th style="width:14%;">รวมยอดเงิน</th>
+        </tr>
+      </thead>
+      <tbody id="pItemsBody"></tbody>
+      <tfoot>
+        <tr>
+          <td colspan="4" style="text-align:center;font-weight:700;" id="pBahtText"></td>
+          <td style="text-align:right;font-weight:700;">รวมยอดเงิน</td>
+          <td style="text-align:right;font-weight:700;" id="pGrandTotal"></td>
+        </tr>
+      </tfoot>
+    </table>
+
+    <div class="r-footer">
+      <div style="text-align:left; line-height: 1.6;">
+        <div><strong>หมายเหตุ:</strong> <span id="pStayNote"></span></div>
+        <div style="font-size:11px;">* ขอบคุณที่ใช้บริการ วรรณา การ์เด้น รีสอร์ท</div>
+      </div>
+      <div style="text-align:center; min-width: 200px;">
+        <div style="margin-top:18px;">__________________________</div>
+        <div>ผู้รับเงิน ( พีรวัตร์ ศิริศรีวัลลภ )</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  // ชื่อซับโดเมนของระบบจองหลักบน Render (หากเปลี่ยนชื่อ URL ให้แก้เฉพาะคำในเครื่องหมายคำพูดนี้)
+  const SUB_DOMAIN = 'wannagarden-booking';
+  const API_BASE_URL = 'https://' + SUB_DOMAIN + '.onrender.com';
+
+  let currentPin = '';
+  let allBookings = [];
+  let selectedBookingIdx = null;
+
+  async function loadBookings() {
+    const pin = currentPin || document.getElementById('pinInput').value.trim();
+    if (!pin) return alert('กรุณากรอกรหัส PIN');
+    try {
+      const res = await fetch(`${API_BASE_URL}/api/admin/bookings`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ pin })
+      });
+      const result = await res.json();
+      if (!result.success) return alert(result.message);
+
+      currentPin = pin;
+      allBookings = result.bookings;
+      document.getElementById('loginSection').style.display = 'none';
+      document.getElementById('adminSection').style.display = 'block';
+      renderAdminList();
+    } catch (e) {
+      alert('โหลดข้อมูลไม่สำเร็จ กรุณาตรวจสอบการเชื่อมต่อเซิร์ฟเวอร์');
+    }
+  }
+
+  function renderAdminList() {
+    let pending = 0, confirmed = 0, income = 0;
+    const listDiv = document.getElementById('bookingList');
+    listDiv.innerHTML = '';
+
+    allBookings.forEach((b, idx) => {
+      if (b.status === 'pending') pending++;
+      if (b.status === 'confirmed') { confirmed++; income += Number(b.paidAmount || 0); }
+
+      const statusText = b.status === 'pending' ? 'รออนุมัติ' : (b.status === 'confirmed' ? 'ยืนยันแล้ว' : 'ยกเลิก');
+      const slipBtn = (b.slipUrl && b.slipUrl !== 'ไม่มีสลิป') ? `<a href="${b.slipUrl}" target="_blank" class="btn btn-slip">🧾 ดูสลิป</a>` : '';
+
+      listDiv.innerHTML += `
+        <div class="booking-item ${b.status}">
+          <div style="display:flex;justify-content:space-between;align-items:center;">
+            <strong>รหัส: ${b.baseId} ${b.billNo ? `<span style="color:#1e3a8a;">(บิล: ${b.billNo})</span>` : ''} | ห้อง: ${b.rooms.join(', ')}</strong>
+            <span class="badge ${b.status}">${statusText}</span>
+          </div>
+          <div style="font-size:13px;margin-top:6px;">
+            ผู้จอง: <strong>${b.customerName}</strong> (${b.phone})<br>
+            เข้าพัก: ${b.checkIn} ถึง ${b.checkOut} (${b.nights} คืน)<br>
+            ยอดรวม: <strong>${b.totalPrice.toLocaleString()} บ.</strong> | รับแล้ว: <span style="color:#16a34a;">${b.paidAmount.toLocaleString()} บ.</span> | ค้าง: <span style="color:#ef4444;">${b.balanceDue.toLocaleString()} บ.</span>
+          </div>
+          <div>
+            ${slipBtn}
+            ${b.status !== 'confirmed' ? `<button class="btn btn-confirm" onclick="confirmBooking(${idx})">✅ อนุมัติ</button>` : ''}
+            ${b.status !== 'cancelled' ? `<button class="btn btn-cancel" onclick="cancelBooking(${idx})">❌ ยกเลิก</button>` : ''}
+            <button class="btn btn-print" onclick="printReceipt(${idx})">🖨️ พิมพ์ใบเสร็จ A5</button>
+          </div>
+        </div>
+      `;
+    });
+
+    document.getElementById('statPending').innerText = pending;
+    document.getElementById('statConfirmed').innerText = confirmed;
+    document.getElementById('statIncome').innerText = income.toLocaleString();
+  }
+
+  async function confirmBooking(idx) {
+    const b = allBookings[idx];
+    const paidStr = prompt(`ยืนยันยอดเงินที่ลูกค้าโอนเข้าจริง (ยอดเต็ม ${b.totalPrice} บาท):`, b.paidAmount || b.totalPrice);
+    if (paidStr === null) return;
+    await updateStatus(b.rowNumbers, 'confirmed', Number(paidStr));
+  }
+
+  async function cancelBooking(idx) {
+    if (!confirm('ยืนยันการยกเลิกบิลนี้และคืนห้องว่างใช่หรือไม่?')) return;
+    await updateStatus(allBookings[idx].rowNumbers, 'cancelled', null);
+  }
+
+  async function updateStatus(rowNumbers, newStatus, confirmedPaidAmount) {
+    const res = await fetch(`${API_BASE_URL}/api/admin/update`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ pin: currentPin, rowNumbers, newStatus, confirmedPaidAmount })
+    });
+    const result = await res.json();
+    if (result.success) loadBookings();
+    else alert(result.message);
+  }
+
+  function thaiBahtText(num) {
+    num = parseFloat(num).toFixed(2);
+    const [integer, fraction] = num.split('.');
+    const digits = ['ศูนย์', 'หนึ่ง', 'สอง', 'สาม', 'สี่', 'ห้า', 'หก', 'เจ็ด', 'แปด', 'เก้า'];
+    const units = ['', 'สิบ', 'ร้อย', 'พัน', 'หมื่น', 'แสน', 'ล้าน'];
+    function convert(n) {
+      let res = '';
+      for (let i = 0; i < n.length; i++) {
+        let d = parseInt(n[i]);
+        let pos = n.length - i - 1;
+        if (d !== 0) {
+          if (pos === 1 && d === 1) res += '';
+          else if (pos === 1 && d === 2) res += 'ยี่';
+          else if (pos === 0 && d === 1 && n.length > 1) res += 'เอ็ด';
+          else res += digits[d];
+          res += units[pos];
+        }
+      }
+      return res;
+    }
+    let text = parseInt(integer) === 0 ? 'ศูนย์บาท' : convert(integer) + 'บาท';
+    text += parseInt(fraction) === 0 ? 'ถ้วน' : convert(fraction) + 'สตางค์';
+    return `( ${text} )`;
+  }
+  function formatShortThaiDate(dateObj) {
+    const shortMonths = ['มค.', 'กพ.', 'มีค.', 'เมย.', 'พค.', 'มิย.', 'กค.', 'สค.', 'กย.', 'ตค.', 'พย.', 'ธค.'];
+    return `${dateObj.getDate()} ${shortMonths[dateObj.getMonth()]} ${dateObj.getFullYear() + 543}`;
+  }
+
+  function getRoomPrice(roomName) {
+    const room = roomName.trim().toUpperCase();
+    if (room === 'VIP') return 1000;
+    if (['D1', 'D2', 'D3', 'D4', 'D5'].includes(room)) return 450;
+    return 550;
+  }
+
+  function printReceipt(idx) {
+    selectedBookingIdx = idx;
+    const todayStr = new Date().toISOString().split('T')[0];
+    document.getElementById('modalBillDate').value = todayStr;
+    document.getElementById('printModal').style.display = 'flex';
+  }
+
+  function closePrintModal() {
+    document.getElementById('printModal').style.display = 'none';
+  }
+
+  function setBillDateToToday() {
+    document.getElementById('modalBillDate').value = new Date().toISOString().split('T')[0];
+  }
+
+  function setBillDateToCheckout() {
+    const b = allBookings[selectedBookingIdx];
+    const d = new Date(b.checkOut);
+    const yyyy = d.getFullYear();
+    const mm = String(d.getMonth() + 1).padStart(2, '0');
+    const dd = String(d.getDate()).padStart(2, '0');
+    document.getElementById('modalBillDate').value = `${yyyy}-${mm}-${dd}`;
+  }
+
+  // สร้างใบเสร็จและล็อกเลขที่บิลถาวรกับฐานข้อมูล
+  async function confirmAndPrint() {
+    const b = allBookings[selectedBookingIdx];
+    const billDateVal = document.getElementById('modalBillDate').value;
+
+    if (!billDateVal) return alert('กรุณาระบุวันที่ออกบิล');
+
+    const printBtn = document.querySelector('#printModal .btn-confirm');
+    const oldText = printBtn.innerText;
+    printBtn.innerText = '⏳ กำลังตรวจสอบเลขที่บิล...';
+    printBtn.disabled = true;
+
+    try {
+      let finalBillNo = b.billNo;
+
+      if (!finalBillNo) {
+        const res = await fetch(`${API_BASE_URL}/api/admin/issue-bill`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            pin: currentPin,
+            rowNumbers: b.rowNumbers,
+            billDate: billDateVal
+          })
+        });
+        const result = await res.json();
+        if (!result.success) {
+          alert(result.message || 'ไม่สามารถออกเลขที่บิลได้');
+          return;
+        }
+        finalBillNo = result.billNo;
+        b.billNo = finalBillNo;
+        renderAdminList();
+      }
+
+      const billDateObj = new Date(billDateVal);
+      document.getElementById('pBillNo').innerText = finalBillNo;
+      document.getElementById('pDate').innerText = `${billDateObj.getDate()}/${billDateObj.getMonth()+1}/${billDateObj.getFullYear()+543}`;
+      
+      document.getElementById('pCustName').innerText = b.customerName;
+      document.getElementById('pAddress').innerText = b.address || '-';
+      document.getElementById('pTaxId').innerText = b.taxId || '-';
+
+      const checkInDate = new Date(b.checkIn);
+      const checkOutDate = new Date(b.checkOut);
+      if (Number(b.nights) === 1) {
+        document.getElementById('pStayNote').innerText = 
+          `เข้าพัก ${formatShortThaiDate(checkInDate)} ออก ${formatShortThaiDate(checkOutDate)} รวมพัก 1 คืน`;
+      } else {
+        const lastStayDate = new Date(checkOutDate);
+        lastStayDate.setDate(lastStayDate.getDate() - 1);
+        document.getElementById('pStayNote').innerText = 
+          `เข้าพัก ${formatShortThaiDate(checkInDate)} ถึง ${formatShortThaiDate(lastStayDate)} ออก ${formatShortThaiDate(checkOutDate)} รวมพัก ${b.nights} คืน`;
+      }
+
+      const tbody = document.getElementById('pItemsBody');
+      tbody.innerHTML = '';
+      
+      b.rooms.forEach((room, i) => {
+        const pricePerNight = getRoomPrice(room);
+        const lineTotal = pricePerNight * b.nights;
+        tbody.innerHTML += `
+          <tr>
+            <td style="text-align:center;">${i+1}</td>
+            <td>ค่าห้องพัก ${room}</td>
+            <td style="text-align:center;">${b.nights}</td>
+            <td style="text-align:center;">คืน</td>
+            <td style="text-align:right;">${pricePerNight.toLocaleString('th-TH',{minimumFractionDigits:2})}</td>
+            <td style="text-align:right;">${lineTotal.toLocaleString('th-TH',{minimumFractionDigits:2})}</td>
+          </tr>
+        `;
+      });
+
+      document.getElementById('pBahtText').innerText = thaiBahtText(b.totalPrice);
+      document.getElementById('pGrandTotal').innerText = b.totalPrice.toLocaleString('th-TH', { minimumFractionDigits: 2 });
+
+      closePrintModal();
+      setTimeout(() => { window.print(); }, 150);
+    } catch (err) {
+      alert('เกิดข้อผิดพลาดในการเชื่อมต่อเซิร์ฟเวอร์');
+    } finally {
+      printBtn.innerText = oldText;
+      printBtn.disabled = false;
+    }
+  }
+
+  // ลงทะเบียน Service Worker เพื่อให้ Chrome ขึ้นปุ่มติดตั้งแอปบนมือถือ
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('sw.js');
+  }
+</script>
+</body>
+</html>

@@ -19,46 +19,97 @@
     .login-box { max-width: 360px; margin: 40px auto; background: #fff; padding: 25px; border-radius: 14px; text-align: center; box-shadow: 0 4px 15px rgba(0,0,0,0.08); }
     .login-box input { width: 100%; padding: 12px; font-size: 18px; text-align: center; border: 1px solid #cbd5e1; border-radius: 8px; margin: 12px 0; }
 
-    /* โครงสร้างการจัดวางการ์ด 4 ใบ (กะทัดรัด เรียบง่าย) */
+    /* โครงสร้างการจัดวางการ์ด 4 ใบ */
     .status-grid {
       display: grid;
       grid-template-columns: repeat(4, 1fr);
       gap: 8px;
       margin-bottom: 16px;
     }
+
+    /* ดีไซน์การ์ดพื้นฐาน (ใส่สีพื้นไว้เลย และซ่อนขอบไว้ก่อนด้วย transparent) */
     .status-card {
-      background: #ffffff;
-      border: 1.5px solid #e2e8f0;
+      border: 2.5px solid transparent;
       border-radius: 10px;
       padding: 10px 6px;
       text-align: center;
       cursor: pointer;
       transition: all 0.2s ease;
       user-select: none;
-      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
     }
-    .status-card:active { transform: scale(0.96); }
-    .status-card .label { font-size: 12px; color: #64748b; font-weight: 500; margin-bottom: 4px; white-space: nowrap; }
-    .status-card .count { font-size: 18px; font-weight: 700; color: #1e293b; line-height: 1.2; }
+    .status-card:active {
+      transform: scale(0.95);
+    }
+    .status-card .label {
+      font-size: 12px;
+      font-weight: 600;
+      margin-bottom: 4px;
+      white-space: nowrap;
+    }
+    .status-card .count {
+      font-size: 18px;
+      font-weight: 700;
+      line-height: 1.2;
+    }
 
-    /* สีไฮไลต์เมื่อกดเลือกการ์ดแต่ละใบ (Active) */
-    .status-card.active.pending { border-color: #f59e0b; background-color: #fffbeb; }
-    .status-card.active.pending .count { color: #d97706; }
+    /* 1. รออนุมัติ - สีครีม */
+    .status-card.pending {
+      background-color: #fef3c7;
+    }
+    .status-card.pending .label,
+    .status-card.pending .count {
+      color: #b45309;
+    }
+    .status-card.active.pending {
+      border-color: #d97706;
+      box-shadow: 0 3px 10px rgba(217, 119, 6, 0.28);
+    }
 
-    .status-card.active.confirmed { border-color: #10b981; background-color: #ecfdf5; }
-    .status-card.active.confirmed .count { color: #059669; }
+    /* 2. ยืนยันแล้ว - สีเขียวอ่อนๆ */
+    .status-card.confirmed {
+      background-color: #dcfce7;
+    }
+    .status-card.confirmed .label,
+    .status-card.confirmed .count {
+      color: #15803d;
+    }
+    .status-card.active.confirmed {
+      border-color: #16a34a;
+      box-shadow: 0 3px 10px rgba(22, 163, 74, 0.28);
+    }
 
-    .status-card.active.cancelled { border-color: #ef4444; background-color: #fef2f2; }
-    .status-card.active.cancelled .count { color: #dc2626; }
+    /* 3. ยกเลิก - สีแดงจางๆ */
+    .status-card.cancelled {
+      background-color: #fee2e2;
+    }
+    .status-card.cancelled .label,
+    .status-card.cancelled .count {
+      color: #b91c1c;
+    }
+    .status-card.active.cancelled {
+      border-color: #dc2626;
+      box-shadow: 0 3px 10px rgba(220, 38, 38, 0.28);
+    }
 
-    .status-card.active.all { border-color: #1e3a8a; background-color: #eff6ff; }
-    .status-card.active.all .count { color: #1e3a8a; }
+    /* 4. ทั้งหมด - สีน้ำเงินจางๆ */
+    .status-card.all {
+      background-color: #dbeafe;
+    }
+    .status-card.all .label,
+    .status-card.all .count {
+      color: #1d4ed8;
+    }
+    .status-card.active.all {
+      border-color: #1e3a8a;
+      box-shadow: 0 3px 10px rgba(30, 58, 138, 0.28);
+    }
 
     @media (max-width: 380px) {
       .status-card { padding: 8px 4px; }
       .status-card .label { font-size: 11px; }
       .status-card .count { font-size: 16px; }
     }
+
 
     .booking-item { background: #fff; border-radius: 12px; padding: 15px; margin-bottom: 12px; box-shadow: 0 2px 8px rgba(0,0,0,0.05); border-left: 5px solid #cbd5e1; }
     .booking-item.pending { border-left-color: #f59e0b; }

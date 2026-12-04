@@ -20,7 +20,7 @@
     .login-box { max-width: 360px; margin: 40px auto; background: #fff; padding: 25px; border-radius: 14px; text-align: center; box-shadow: 0 4px 15px rgba(0,0,0,0.08); }
     .login-box input { width: 100%; padding: 12px; font-size: 18px; text-align: center; border: 1px solid #cbd5e1; border-radius: 8px; margin: 12px 0; }
 
-    /* การ์ด 4 ใบ (สีพื้นชัดเจน ไร้ขอบตอนปกติ, มีขอบเด่นชัดเมื่อกดเลือก) */
+    /* การ์ด 4 ใบ */
     .status-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 16px; }
     .status-card { border: 2.5px solid transparent; border-radius: 10px; padding: 10px 6px; text-align: center; cursor: pointer; transition: all 0.2s ease; user-select: none; }
     .status-card:active { transform: scale(0.95); }
@@ -66,42 +66,50 @@
     .btn-slip { background: #e2e8f0; color: #1e293b; text-decoration: none; display: inline-block; }
 
     /* Modal ป๊อปอัป */
-    .modal-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.55); z-index: 999; justify-content: center; align-items: center; padding: 15px; overflow-y: auto; }
-    .modal-box { background: #fff; padding: 20px; border-radius: 12px; width: 100%; max-width: 400px; box-shadow: 0 10px 25px rgba(0,0,0,0.2); }
+    .modal-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.55); z-index: 999; justify-content: center; align-items: center; padding: 12px; overflow-y: auto; }
+    .modal-box { background: #fff; padding: 18px; border-radius: 12px; width: 100%; max-width: 450px; box-shadow: 0 10px 25px rgba(0,0,0,0.2); max-height: 92vh; overflow-y: auto; }
     .modal-box label { display: block; font-size: 13px; font-weight: 600; margin-top: 10px; margin-bottom: 4px; color: #334155; }
-    .modal-box input, .modal-box select { width: 100%; padding: 9px 10px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 14px; }
+    .modal-box input, .modal-box select { width: 100%; padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 14px; }
     .calc-summary { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 10px; margin-top: 10px; font-size: 13px; line-height: 1.6; }
 
-    /* พื้นที่พิมพ์เอกสาร */
-    #printArea, #reportPrintArea { display: none; }
-    .receipt-box { border: 1.5px solid #000; padding: 12px 16px; width: 100%; }
-    .r-header { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 1.5px solid #000; padding-bottom: 8px; }
-    .r-logo-info { display: flex; gap: 12px; align-items: center; }
-    .r-logo-info img { width: 62px; height: 62px; object-fit: contain; }
-    .r-title-box { text-align: right; }
-    .r-title { font-size: 18px; font-weight: 700; border: 1.5px solid #000; padding: 2px 12px; display: inline-block; margin-bottom: 4px; }
-    .r-cust { margin: 8px 0; line-height: 1.5; }
-    .r-table { width: 100%; border-collapse: collapse; margin-top: 6px; }
-    .r-table th, .r-table td { border: 1px solid #000; padding: 5px 8px; }
-    .r-table th { background: #f1f5f9; text-align: center; }
-    .r-footer { display: flex; justify-content: space-between; align-items: flex-end; margin-top: 14px; }
+    /* ตารางจำลองหน้าบิลจริงในป๊อปอัปก่อนพิมพ์ */
+    .preview-bill-table { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: 12.5px; }
+    .preview-bill-table th, .preview-bill-table td { border: 1px solid #cbd5e1; padding: 6px; }
+    .preview-bill-table th { background: #f1f5f9; text-align: center; }
+    .preview-bill-table input.unit-price-input { width: 85px; padding: 5px; text-align: right; font-weight: 700; color: #1e3a8a; border: 1.5px solid #3b82f6; border-radius: 5px; font-size: 13.5px; }
 
-    /* โหมดสั่งพิมพ์ A5 แนวนอน (ใบเสร็จ & ใบจอง) */
+    /* พื้นที่พิมพ์เอกสาร A5 แนวตั้ง (ขยายชิดขอบกระดาษ ไม่ตกบรรทัด) */
+    #printArea, #reportPrintArea { display: none; }
+    .receipt-box { border: 1.5px solid #000; padding: 10px 12px; width: 100%; display: flex; flex-direction: column; justify-content: space-between; }
+    .r-header { border-bottom: 1.5px solid #000; padding-bottom: 8px; }
+    .r-header-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+    .r-logo-info { display: flex; gap: 10px; align-items: center; }
+    .r-logo-info img { width: 54px; height: 54px; object-fit: contain; flex-shrink: 0; }
+    .r-title-box { text-align: right; flex-shrink: 0; }
+    .r-title { font-size: 16px; font-weight: 700; border: 1.5px solid #000; padding: 2px 10px; display: inline-block; margin-bottom: 4px; white-space: nowrap; }
+    .r-cust { margin: 8px 0; line-height: 1.45; font-size: 12px; }
+    .r-table { width: 100%; border-collapse: collapse; margin-top: 4px; table-layout: fixed; }
+    .r-table th, .r-table td { border-left: 1px solid #000; border-right: 1px solid #000; padding: 4px 5px; font-size: 11.5px; }
+    .r-table th { border-top: 1px solid #000; border-bottom: 1px solid #000; background: #f1f5f9; text-align: center; white-space: nowrap; }
+    .r-table td { height: 22px; }
+    .r-table tbody tr:last-child td { border-bottom: 1px solid #000; }
+    .r-table tfoot td { border: 1px solid #000; padding: 5px 6px; }
+    .nowrap { white-space: nowrap; }
+    .r-footer { display: flex; justify-content: space-between; align-items: flex-end; margin-top: 14px; font-size: 11.5px; }
+
     @media print {
-      body.print-a5 @page { size: A5 landscape; margin: 5mm; }
-      body.print-a4 @page { size: A4 portrait; margin: 10mm; }
+      body.print-a5 @page { size: A5 portrait; margin: 0; }
+      body.print-a4 @page { size: A4 portrait; margin: 8mm; }
       html, body { background: #fff !important; margin: 0 !important; padding: 0 !important; width: 100% !important; }
       .container, .login-box, .modal-overlay { display: none !important; }
 
       body.print-a5 #printArea {
         display: flex !important;
-        justify-content: center !important;
-        align-items: center !important;
         width: 100% !important;
-        height: 136mm !important;
+        height: 208mm !important;
+        padding: 4mm !important;
         background: #fff;
         color: #000;
-        font-size: 12px;
         font-family: 'Sarabun', sans-serif !important;
       }
       body.print-a5 #printArea * { font-family: 'Sarabun', sans-serif !important; }
@@ -119,7 +127,7 @@
   </style>
 </head>
 
-<body>
+  <body>
 <div class="container">
   <div id="loginSection" class="login-box">
     <img src="logo.png" style="width:80px;height:80px;object-fit:contain;">
@@ -194,32 +202,44 @@
   </div>
 </div>
 
-<!-- 2. หน้าต่างตั้งค่าก่อนพิมพ์ใบเสร็จรับเงิน A5 -->
+<!-- 2. หน้าต่างตั้งค่าและแก้ไขราคาต่อหน่วยรายห้องก่อนพิมพ์ (ใช้ทั้งใบเสร็จและใบจอง) -->
 <div id="printModal" class="modal-overlay">
-  <div class="modal-box">
-    <h3 style="margin:0 0 8px 0; color:#1e3a8a;">🖨️ ตั้งค่าพิมพ์ใบเสร็จรับเงิน</h3>
-    <label>วันที่ออกบิล:</label>
-    <input type="date" id="modalBillDate">
-    <div style="margin-top:6px;">
-      <button type="button" class="btn" style="background:#e2e8f0; color:#0f172a; font-size:12px; padding:4px 8px;" onclick="setBillDateToCheckout()">วันลูกค้าออก (Check-out)</button>
-      <button type="button" class="btn" style="background:#e2e8f0; color:#0f172a; font-size:12px; padding:4px 8px;" onclick="setBillDateToToday()">ใช้วันนี้</button>
+  <div class="modal-box" style="max-width:480px;">
+    <h3 style="margin:0 0 6px 0; color:#1e3a8a;" id="printModalTitle">🖨️ ตรวจสอบรายการก่อนพิมพ์</h3>
+    <div id="printModalCustInfo" style="font-size:12.5px; color:#475569; margin-bottom:8px;"></div>
+
+    <div id="billDateSection">
+      <label>วันที่ออกเอกสาร:</label>
+      <input type="date" id="modalBillDate">
+      <div style="margin-top:5px;">
+        <button type="button" class="btn" style="background:#e2e8f0; color:#0f172a; font-size:11.5px; padding:4px 8px; margin-top:0;" onclick="setBillDateToCheckout()">วันลูกค้าออก (Check-out)</button>
+        <button type="button" class="btn" style="background:#e2e8f0; color:#0f172a; font-size:11.5px; padding:4px 8px; margin-top:0;" onclick="setBillDateToToday()">ใช้วันนี้</button>
+      </div>
     </div>
 
-    <label style="margin-top:12px;">รูปแบบยอดเงินบนใบเสร็จ:</label>
-    <select id="receiptPriceMode" onchange="toggleCustomReceiptPrice()">
-      <option value="actual">ตามยอดจริงในระบบ (หลังหักส่วนลด)</option>
-      <option value="custom_per_room">กำหนดราคาต่อห้อง/คืน เอง (เฉพาะบนใบเสร็จ)</option>
-    </select>
+    <label style="margin-top:10px;">รายการห้องพัก (แก้ไข "ราคา/หน่วย" แยกทีละห้องได้ทันที):</label>
+    <table class="preview-bill-table">
+      <thead>
+        <tr>
+          <th style="text-align:left;">รายการห้องพัก</th>
+          <th style="width:55px;">จำนวน</th>
+          <th style="width:95px;">ราคา/หน่วย</th>
+          <th style="width:85px;">รวมเงิน</th>
+        </tr>
+      </thead>
+      <tbody id="modalPreviewBody"></tbody>
+      <tfoot>
+        <tr style="background:#f8fafc; font-weight:700;">
+          <td colspan="3" style="text-align:right;">รวมยอดเงินสุทธิบนเอกสาร:</td>
+          <td style="text-align:right; color:#15803d;" id="modalPreviewGrandTotal">0.00</td>
+        </tr>
+      </tfoot>
+    </table>
+    <div style="font-size:11px; color:#64748b; margin-top:4px;">* เริ่มต้นแสดงราคาปกติของแต่ละห้อง หากไม่เปลี่ยนกดสั่งพิมพ์ได้เลยครับ</div>
 
-    <div id="customReceiptPriceBox" style="display:none;">
-      <label>ระบุราคาต่อห้อง/คืน ที่ต้องการให้แสดงในใบเสร็จ (บาท):</label>
-      <input type="number" id="customRoomPriceInput" min="0" placeholder="เช่น 400, 500, 700">
-      <div style="font-size:11.5px; color:#64748b; margin-top:4px;">* ปรับเฉพาะตัวเลขที่พิมพ์บนใบเสร็จ ไม่กระทบยอดบัญชีในระบบ</div>
-    </div>
-
-    <div style="display:flex; gap:8px; margin-top:16px;">
+    <div style="display:flex; gap:8px; margin-top:14px;">
       <button type="button" class="btn" style="background:#94a3b8; color:#fff; flex:1;" onclick="closePrintModal()">ยกเลิก</button>
-      <button type="button" class="btn btn-confirm" style="flex:2;" onclick="confirmAndPrint()">🖨️ สั่งพิมพ์ใบเสร็จ</button>
+      <button type="button" class="btn btn-confirm" id="confirmPrintBtn" style="flex:2;" onclick="confirmAndPrint()">🖨️ สั่งพิมพ์เอกสาร</button>
     </div>
   </div>
 </div>
@@ -248,53 +268,57 @@
   </div>
 </div>
 
-<!-- 4. พื้นที่พิมพ์ใบเสร็จรับเงิน / ใบจอง ขนาด A5 แนวนอน -->
+<!-- 4. พื้นที่พิมพ์ใบเสร็จรับเงิน / ใบจอง ขนาด A5 แนวตั้ง (ตาราง 12 บรรทัด) -->
 <div id="printArea">
   <div class="receipt-box">
-    <div class="r-header">
-      <div class="r-logo-info">
-        <img src="bill-logo.png" alt="Wanna Garden Logo">
-        <div>
-          <div style="font-size:15px;font-weight:700;">วรรณา การ์เด้น รีสอร์ท</div>
-          <div>24/1 หมู่ 1 ต.เกาะตาเลี้ยง อ.ศรีสำโรง จ.สุโขทัย 64120</div>
-          <div>โทร. 088-280-4421, 086-677-8722 | เลขประจำตัวผู้เสียภาษี 3640600067784</div>
+    <div>
+      <div class="r-header">
+        <div class="r-header-top">
+          <div class="r-logo-info">
+            <img src="bill-logo.png" alt="Wanna Garden Logo">
+            <div>
+              <div style="font-size:15px;font-weight:700;">วรรณา การ์เด้น รีสอร์ท</div>
+              <div style="font-size:11.5px;">24/1 หมู่ 1 ต.เกาะตาเลี้ยง อ.ศรีสำโรง จ.สุโขทัย 64120</div>
+              <div style="font-size:11px;">โทร. 088-280-4421, 086-677-8722 | เลขผู้เสียภาษี 3640600067784</div>
+            </div>
+          </div>
+          <div class="r-title-box">
+            <div class="r-title" id="pDocTitle">ใบเสร็จรับเงิน</div>
+            <div style="font-size:11.5px;"><strong>เลขที่:</strong> <span id="pBillNo"></span></div>
+            <div style="font-size:11.5px;"><strong>วันที่:</strong> <span id="pDate"></span></div>
+          </div>
         </div>
       </div>
-      <div class="r-title-box">
-        <div class="r-title" id="pDocTitle">ใบเสร็จรับเงิน</div>
-        <div><strong>เลขที่:</strong> <span id="pBillNo"></span></div>
-        <div><strong>วันที่:</strong> <span id="pDate"></span> | หน้า 1 / 1</div>
+
+      <div class="r-cust">
+        <div><strong>ได้รับเงินจาก / ชื่อลูกค้า:</strong> <span id="pCustName"></span> &nbsp; <span id="pCustPhoneWrap"><strong>โทร:</strong> <span id="pCustPhone"></span></span></div>
+        <div><strong>ที่อยู่:</strong> <span id="pAddress"></span></div>
+        <div><strong>เลขประจำตัวผู้เสียภาษี:</strong> <span id="pTaxId"></span></div>
       </div>
-    </div>
 
-    <div class="r-cust">
-      <div><strong>ชื่อลูกค้า:</strong> <span id="pCustName"></span> &nbsp;&nbsp; <strong>โทร:</strong> <span id="pCustPhone"></span></div>
-      <div><strong>ที่อยู่:</strong> <span id="pAddress"></span></div>
-      <div><strong>เลขประจำตัวผู้เสียภาษี:</strong> <span id="pTaxId"></span></div>
+      <table class="r-table">
+        <thead>
+          <tr>
+            <th style="width:9%;">ลำดับ</th>
+            <th style="width:39%;">รายการ</th>
+            <th style="width:10%;">จำนวน</th>
+            <th style="width:12%;">หน่วยนับ</th>
+            <th style="width:15%;">ราคา/หน่วย</th>
+            <th style="width:15%;">รวมยอดเงิน</th>
+          </tr>
+        </thead>
+        <tbody id="pItemsBody"></tbody>
+        <tfoot id="pItemsFoot"></tfoot>
+      </table>
     </div>
-
-    <table class="r-table">
-      <thead>
-        <tr>
-          <th style="width:8%;">ลำดับ</th>
-          <th style="width:44%;">รายการ</th>
-          <th style="width:10%;">จำนวน</th>
-          <th style="width:10%;">หน่วยนับ</th>
-          <th style="width:14%;">ราคา/หน่วย</th>
-          <th style="width:14%;">รวมยอดเงิน</th>
-        </tr>
-      </thead>
-      <tbody id="pItemsBody"></tbody>
-      <tfoot id="pItemsFoot"></tfoot>
-    </table>
 
     <div class="r-footer">
-      <div style="text-align:left; line-height: 1.6;">
+      <div style="text-align:left; line-height: 1.55; max-width: 62%;">
         <div><strong>หมายเหตุ:</strong> <span id="pStayNote"></span></div>
-        <div style="font-size:11px;">* ขอบคุณที่ใช้บริการ วรรณา การ์เด้น รีสอร์ท</div>
+        <div style="font-size:10.5px;">* ขอบคุณที่ใช้บริการ วรรณา การ์เด้น รีสอร์ท</div>
       </div>
-      <div style="text-align:center; min-width: 200px;">
-        <div style="margin-top:18px;">__________________________</div>
+      <div style="text-align:center; min-width: 175px;">
+        <div style="margin-top:22px;">_________________________</div>
         <div id="pSignerLabel">ผู้รับเงิน ( พีรวัตร์ ศิริศรีวัลลภ )</div>
       </div>
     </div>
@@ -305,10 +329,10 @@
 <div id="reportPrintArea">
   <div style="text-align:center; margin-bottom:12px;">
     <div style="font-size:18px; font-weight:700;">วรรณา การ์เด้น รีสอร์ท (Wanna Garden Resort)</div>
-    <div style="font-size:15px; font-weight:600;" id="repTitle">รายงานสรุปผู้เข้าพักและการจองห้องพัก</div>
+    <div style="font-size:15px; font-weight:600;">รายงานสรุปผู้เข้าพักและการจองห้องพัก</div>
     <div style="font-size:12px;" id="repSubTitle"></div>
   </div>
-  <table class="r-table" style="font-size:11.5px;">
+  <table class="r-table" style="font-size:11.5px; table-layout:auto;">
     <thead>
       <tr>
         <th style="width:6%;">ลำดับ</th>
@@ -328,8 +352,6 @@
     <div>พิมพ์เมื่อ: <span id="repPrintTime"></span></div>
     <div>ผู้จัดทำรายงาน: __________________________</div>
   </div>
-</div>
-
 <script>
   const SUB_DOMAIN = 'wannagarden-booking';
   const API_BASE_URL = 'https://' + SUB_DOMAIN + '.onrender.com';
@@ -337,6 +359,7 @@
   let currentPin = '';
   let allBookings = [];
   let selectedBookingIdx = null;
+  let currentPrintDocType = 'receipt';
   let currentFilter = 'pending';
 
   async function loadBookings() {
@@ -384,7 +407,6 @@
 
     renderBookingList(filteredList);
   }
-
   function renderBookingList(list) {
     const listDiv = document.getElementById('bookingList');
     listDiv.innerHTML = '';
@@ -418,15 +440,14 @@
             ${slipBtn}
             ${b.status !== 'confirmed' ? `<button class="btn btn-confirm" onclick="openApproveModal(${idx})">✅ อนุมัติ</button>` : ''}
             ${b.status !== 'cancelled' ? `<button class="btn btn-cancel" onclick="cancelBooking(${idx})">❌ ยกเลิก</button>` : ''}
-            <button class="btn btn-booking-print" onclick="printBookingSlip(${idx})">📄 ใบจอง</button>
-            <button class="btn btn-print" onclick="printReceipt(${idx})">🖨️ ใบเสร็จ A5</button>
+            <button class="btn btn-booking-print" onclick="openPrintModal(${idx}, 'booking')">📄 ใบจอง</button>
+            <button class="btn btn-print" onclick="openPrintModal(${idx}, 'receipt')">🖨️ ใบเสร็จ</button>
           </div>
         </div>
       `;
     });
   }
 
-  // เปิดหน้าต่างอนุมัติและกำหนดส่วนลด
   function openApproveModal(idx) {
     selectedBookingIdx = idx;
     const b = allBookings[idx];
@@ -437,9 +458,7 @@
     document.getElementById('approveModal').style.display = 'flex';
   }
 
-  function closeApproveModal() {
-    document.getElementById('approveModal').style.display = 'none';
-  }
+  function closeApproveModal() { document.getElementById('approveModal').style.display = 'none'; }
 
   function recalcApproveModal() {
     const b = allBookings[selectedBookingIdx];
@@ -541,75 +560,65 @@
     return 550;
   }
 
-  // พิมพ์ใบจองห้องพัก (A5 แนวนอน)
-  function printBookingSlip(idx) {
+  function openPrintModal(idx, docType) {
+    selectedBookingIdx = idx;
+    currentPrintDocType = docType;
     const b = allBookings[idx];
-    const discount = Number(b.discount || 0);
-    const netTotal = Math.max(0, b.totalPrice - discount);
-    const today = new Date();
 
-    document.getElementById('pDocTitle').innerText = 'ใบยืนยันการจองห้องพัก';
-    document.getElementById('pBillNo').innerText = b.baseId;
-    document.getElementById('pDate').innerText = `${today.getDate()}/${today.getMonth()+1}/${today.getFullYear()+543}`;
-    document.getElementById('pCustName').innerText = b.customerName;
-    document.getElementById('pCustPhone').innerText = b.phone;
-    document.getElementById('pAddress').innerText = b.address || '-';
-    document.getElementById('pTaxId').innerText = b.taxId || '-';
+    document.getElementById('printModalTitle').innerText = docType === 'receipt' ? '🖨️ ตรวจสอบรายการพิมพ์ใบเสร็จ (A5)' : '📄 ตรวจสอบรายการพิมพ์ใบจอง (A5)';
+    document.getElementById('confirmPrintBtn').innerText = docType === 'receipt' ? '🖨️ สั่งพิมพ์ใบเสร็จ' : '🖨️ สั่งพิมพ์ใบจอง';
+    document.getElementById('printModalCustInfo').innerHTML = `ลูกค้า: <strong>${b.customerName}</strong> | เข้าพัก ${b.nights} คืน`;
+    document.getElementById('modalBillDate').value = new Date().toISOString().split('T')[0];
 
-    const checkInDate = new Date(b.checkIn);
-    const checkOutDate = new Date(b.checkOut);
-    document.getElementById('pStayNote').innerText = `เข้าพัก ${formatShortThaiDate(checkInDate)} ออก ${formatShortThaiDate(checkOutDate)} (${b.nights} คืน) | ชำระแล้ว ${b.paidAmount.toLocaleString()} บ. ค้างชำระ ${b.balanceDue.toLocaleString()} บ.`;
-    document.getElementById('pSignerLabel').innerText = 'ผู้รับจอง / เจ้าหน้าที่';
-
-    const tbody = document.getElementById('pItemsBody');
+    const tbody = document.getElementById('modalPreviewBody');
     tbody.innerHTML = '';
+
     b.rooms.forEach((room, i) => {
-      const pricePerNight = getRoomPrice(room);
-      const lineTotal = pricePerNight * b.nights;
+      const defaultPrice = getRoomPrice(room);
+      const lineTotal = defaultPrice * b.nights;
       tbody.innerHTML += `
         <tr>
-          <td style="text-align:center;">${i+1}</td>
-          <td>จองห้องพัก ${room}</td>
-          <td style="text-align:center;">${b.nights}</td>
-          <td style="text-align:center;">คืน</td>
-          <td style="text-align:right;">${pricePerNight.toLocaleString('th-TH',{minimumFractionDigits:2})}</td>
-          <td style="text-align:right;">${lineTotal.toLocaleString('th-TH',{minimumFractionDigits:2})}</td>
+          <td>${i + 1}. ห้องพัก <strong>${room}</strong></td>
+          <td style="text-align:center;">${b.nights} คืน</td>
+          <td style="text-align:right;">
+            <input type="number" class="unit-price-input" data-room="${room}" data-nights="${b.nights}" value="${defaultPrice}" min="0" oninput="updateModalPreviewTotals()">
+          </td>
+          <td style="text-align:right; font-weight:600;" id="prevLineTotal_${i}">${lineTotal.toLocaleString('th-TH', { minimumFractionDigits: 2 })}</td>
         </tr>
       `;
     });
 
+    const discount = Number(b.discount || 0);
     if (discount > 0) {
       tbody.innerHTML += `
-        <tr>
-          <td style="text-align:center;">-</td>
-          <td>หักส่วนลดพิเศษ ${b.discountNote ? `(${b.discountNote})` : ''}</td>
-          <td style="text-align:center;">1</td>
-          <td style="text-align:center;">รายการ</td>
-          <td style="text-align:right;">-${discount.toLocaleString('th-TH',{minimumFractionDigits:2})}</td>
-          <td style="text-align:right;">-${discount.toLocaleString('th-TH',{minimumFractionDigits:2})}</td>
+        <tr style="color:#d97706;">
+          <td colspan="3">หักส่วนลดพิเศษ ${b.discountNote ? `(${b.discountNote})` : ''}</td>
+          <td style="text-align:right; font-weight:600;">-${discount.toLocaleString('th-TH', { minimumFractionDigits: 2 })}</td>
         </tr>
       `;
     }
 
-    document.getElementById('pItemsFoot').innerHTML = `
-      <tr>
-        <td colspan="4" style="text-align:center;font-weight:700;">${thaiBahtText(netTotal)}</td>
-        <td style="text-align:right;font-weight:700;">ยอดสุทธิ</td>
-        <td style="text-align:right;font-weight:700;">${netTotal.toLocaleString('th-TH', { minimumFractionDigits: 2 })}</td>
-      </tr>
-    `;
-
-    document.body.className = 'print-a5';
-    setTimeout(() => { window.print(); }, 150);
+    updateModalPreviewTotals();
+    document.getElementById('printModal').style.display = 'flex';
   }
 
-    function printReceipt(idx) {
-    selectedBookingIdx = idx;
-    document.getElementById('modalBillDate').value = new Date().toISOString().split('T')[0];
-    document.getElementById('receiptPriceMode').value = 'actual';
-    document.getElementById('customReceiptPriceBox').style.display = 'none';
-    document.getElementById('customRoomPriceInput').value = '';
-    document.getElementById('printModal').style.display = 'flex';
+  function updateModalPreviewTotals() {
+    const b = allBookings[selectedBookingIdx];
+    const inputs = document.querySelectorAll('#modalPreviewBody .unit-price-input');
+    let sumRooms = 0;
+
+    inputs.forEach((inp, i) => {
+      const uPrice = Number(inp.value || 0);
+      const nights = Number(inp.dataset.nights || 1);
+      const lineSum = uPrice * nights;
+      sumRooms += lineSum;
+      const cell = document.getElementById(`prevLineTotal_${i}`);
+      if (cell) cell.innerText = lineSum.toLocaleString('th-TH', { minimumFractionDigits: 2 });
+    });
+
+    const discount = Number(b.discount || 0);
+    const grandTotal = Math.max(0, sumRooms - discount);
+    document.getElementById('modalPreviewGrandTotal').innerText = grandTotal.toLocaleString('th-TH', { minimumFractionDigits: 2 });
   }
 
   function closePrintModal() { document.getElementById('printModal').style.display = 'none'; }
@@ -619,122 +628,135 @@
     const d = new Date(b.checkOut);
     document.getElementById('modalBillDate').value = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
   }
-  function toggleCustomReceiptPrice() {
-    const mode = document.getElementById('receiptPriceMode').value;
-    document.getElementById('customReceiptPriceBox').style.display = mode === 'custom_per_room' ? 'block' : 'none';
-  }
-
   async function confirmAndPrint() {
     const b = allBookings[selectedBookingIdx];
     const billDateVal = document.getElementById('modalBillDate').value;
-    if (!billDateVal) return alert('กรุณาระบุวันที่ออกบิล');
+    if (!billDateVal) return alert('กรุณาระบุวันที่ออกเอกสาร');
 
-    const priceMode = document.getElementById('receiptPriceMode').value;
-    const customPrice = Number(document.getElementById('customRoomPriceInput').value || 0);
-    if (priceMode === 'custom_per_room' && customPrice <= 0) {
-      return alert('กรุณาระบุราคาต่อห้อง/คืน ที่ต้องการให้แสดงในใบเสร็จ');
-    }
-
-    const printBtn = document.querySelector('#printModal .btn-confirm');
+    const printBtn = document.getElementById('confirmPrintBtn');
     const oldText = printBtn.innerText;
-    printBtn.innerText = '⏳ กำลังตรวจสอบเลขที่บิล...';
+    printBtn.innerText = '⏳ กำลังเตรียมเอกสาร...';
     printBtn.disabled = true;
 
     try {
-      let finalBillNo = b.billNo;
-      if (!finalBillNo) {
-        const res = await fetch(`${API_BASE_URL}/api/admin/issue-bill`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ pin: currentPin, rowNumbers: b.rowNumbers, billDate: billDateVal })
-        });
-        const result = await res.json();
-        if (!result.success) {
-          alert(result.message || 'ไม่สามารถออกเลขที่บิลได้');
-          return;
+      let docNo = b.baseId;
+
+      if (currentPrintDocType === 'receipt') {
+        let finalBillNo = b.billNo;
+        if (!finalBillNo) {
+          const res = await fetch(`${API_BASE_URL}/api/admin/issue-bill`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ pin: currentPin, rowNumbers: b.rowNumbers, billDate: billDateVal })
+          });
+          const result = await res.json();
+          if (!result.success) {
+            alert(result.message || 'ไม่สามารถออกเลขที่บิลได้');
+            return;
+          }
+          finalBillNo = result.billNo;
+          b.billNo = finalBillNo;
+          const activeCard = document.querySelector(`.status-card.${currentFilter}`);
+          filterBookings(currentFilter, activeCard);
         }
-        finalBillNo = result.billNo;
-        b.billNo = finalBillNo;
-        const activeCard = document.querySelector(`.status-card.${currentFilter}`);
-        filterBookings(currentFilter, activeCard);
+        docNo = finalBillNo;
       }
 
       const billDateObj = new Date(billDateVal);
-      document.getElementById('pDocTitle').innerText = 'ใบเสร็จรับเงิน';
-      document.getElementById('pBillNo').innerText = finalBillNo;
+      document.getElementById('pDocTitle').innerText = currentPrintDocType === 'receipt' ? 'ใบเสร็จรับเงิน' : 'ใบยืนยันการจองห้องพัก';
+      document.getElementById('pBillNo').innerText = docNo;
       document.getElementById('pDate').innerText = `${billDateObj.getDate()}/${billDateObj.getMonth()+1}/${billDateObj.getFullYear()+543}`;
       document.getElementById('pCustName').innerText = b.customerName;
-      document.getElementById('pCustPhone').innerText = b.phone;
       document.getElementById('pAddress').innerText = b.address || '-';
       document.getElementById('pTaxId').innerText = b.taxId || '-';
-      document.getElementById('pSignerLabel').innerText = 'ผู้รับเงิน ( พีรวัตร์ ศิริศรีวัลลภ )';
+
+      if (currentPrintDocType === 'receipt') {
+        document.getElementById('pCustPhoneWrap').style.display = 'none';
+        document.getElementById('pSignerLabel').innerText = 'ผู้รับเงิน ( พีรวัตร์ ศิริศรีวัลลภ )';
+      } else {
+        document.getElementById('pCustPhoneWrap').style.display = 'inline';
+        document.getElementById('pCustPhone').innerText = b.phone;
+        document.getElementById('pSignerLabel').innerText = 'ผู้รับจอง / เจ้าหน้าที่';
+      }
 
       const checkInDate = new Date(b.checkIn);
       const checkOutDate = new Date(b.checkOut);
+      let stayText = '';
       if (Number(b.nights) === 1) {
-        document.getElementById('pStayNote').innerText = `เข้าพัก ${formatShortThaiDate(checkInDate)} ออก ${formatShortThaiDate(checkOutDate)} รวมพัก 1 คืน`;
+        stayText = `เข้าพัก ${formatShortThaiDate(checkInDate)} ออก ${formatShortThaiDate(checkOutDate)} รวมพัก 1 คืน`;
       } else {
         const lastStayDate = new Date(checkOutDate);
         lastStayDate.setDate(lastStayDate.getDate() - 1);
-        document.getElementById('pStayNote').innerText = `เข้าพัก ${formatShortThaiDate(checkInDate)} ถึง ${formatShortThaiDate(lastStayDate)} ออก ${formatShortThaiDate(checkOutDate)} รวมพัก ${b.nights} คืน`;
+        stayText = `เข้าพัก ${formatShortThaiDate(checkInDate)} ถึง ${formatShortThaiDate(lastStayDate)} ออก ${formatShortThaiDate(checkOutDate)} รวมพัก ${b.nights} คืน`;
       }
+      if (currentPrintDocType === 'booking') {
+        stayText += ` | ชำระแล้ว ${b.paidAmount.toLocaleString()} บ. ค้างชำระ ${b.balanceDue.toLocaleString()} บ.`;
+      }
+      document.getElementById('pStayNote').innerText = stayText;
 
+      const inputs = document.querySelectorAll('#modalPreviewBody .unit-price-input');
       const tbody = document.getElementById('pItemsBody');
       tbody.innerHTML = '';
-      let printGrandTotal = 0;
 
-      if (priceMode === 'custom_per_room') {
-        b.rooms.forEach((room, i) => {
-          const lineTotal = customPrice * b.nights;
-          printGrandTotal += lineTotal;
-          tbody.innerHTML += `
-            <tr>
-              <td style="text-align:center;">${i+1}</td>
-              <td>ค่าห้องพัก ${room}</td>
-              <td style="text-align:center;">${b.nights}</td>
-              <td style="text-align:center;">คืน</td>
-              <td style="text-align:right;">${customPrice.toLocaleString('th-TH',{minimumFractionDigits:2})}</td>
-              <td style="text-align:right;">${lineTotal.toLocaleString('th-TH',{minimumFractionDigits:2})}</td>
-            </tr>
-          `;
-        });
-      } else {
-        b.rooms.forEach((room, i) => {
-          const pricePerNight = getRoomPrice(room);
-          const lineTotal = pricePerNight * b.nights;
-          printGrandTotal += lineTotal;
-          tbody.innerHTML += `
-            <tr>
-              <td style="text-align:center;">${i+1}</td>
-              <td>ค่าห้องพัก ${room}</td>
-              <td style="text-align:center;">${b.nights}</td>
-              <td style="text-align:center;">คืน</td>
-              <td style="text-align:right;">${pricePerNight.toLocaleString('th-TH',{minimumFractionDigits:2})}</td>
-              <td style="text-align:right;">${lineTotal.toLocaleString('th-TH',{minimumFractionDigits:2})}</td>
-            </tr>
-          `;
-        });
-        const discount = Number(b.discount || 0);
-        if (discount > 0) {
-          printGrandTotal = Math.max(0, printGrandTotal - discount);
-          tbody.innerHTML += `
-            <tr>
-              <td style="text-align:center;">-</td>
-              <td>หักส่วนลดพิเศษ ${b.discountNote ? `(${b.discountNote})` : ''}</td>
-              <td style="text-align:center;">1</td>
-              <td style="text-align:center;">รายการ</td>
-              <td style="text-align:right;">-${discount.toLocaleString('th-TH',{minimumFractionDigits:2})}</td>
-              <td style="text-align:right;">-${discount.toLocaleString('th-TH',{minimumFractionDigits:2})}</td>
-            </tr>
-          `;
-        }
+      let rowCount = 0;
+      let sumRooms = 0;
+      const itemLabelPrefix = currentPrintDocType === 'receipt' ? 'ค่าห้องพัก' : 'จองห้องพัก';
+
+      inputs.forEach((inp, i) => {
+        const room = inp.dataset.room;
+        const nights = Number(inp.dataset.nights || 1);
+        const uPrice = Number(inp.value || 0);
+        const lineTotal = uPrice * nights;
+        sumRooms += lineTotal;
+        rowCount++;
+
+        tbody.innerHTML += `
+          <tr>
+            <td style="text-align:center;">${i + 1}</td>
+            <td>${itemLabelPrefix} ${room}</td>
+            <td style="text-align:center;">${nights}</td>
+            <td style="text-align:center;" class="nowrap">คืน</td>
+            <td style="text-align:right;" class="nowrap">${uPrice.toLocaleString('th-TH', { minimumFractionDigits: 2 })}</td>
+            <td style="text-align:right;" class="nowrap">${lineTotal.toLocaleString('th-TH', { minimumFractionDigits: 2 })}</td>
+          </tr>
+        `;
+      });
+
+      const discount = Number(b.discount || 0);
+      if (discount > 0) {
+        rowCount++;
+        tbody.innerHTML += `
+          <tr>
+            <td style="text-align:center;">-</td>
+            <td>หักส่วนลดพิเศษ ${b.discountNote ? `(${b.discountNote})` : ''}</td>
+            <td style="text-align:center;">1</td>
+            <td style="text-align:center;" class="nowrap">รายการ</td>
+            <td style="text-align:right;" class="nowrap">-${discount.toLocaleString('th-TH', { minimumFractionDigits: 2 })}</td>
+            <td style="text-align:right;" class="nowrap">-${discount.toLocaleString('th-TH', { minimumFractionDigits: 2 })}</td>
+          </tr>
+        `;
       }
 
+      const totalRowsTarget = 12;
+      for (let emptyIdx = rowCount; emptyIdx < totalRowsTarget; emptyIdx++) {
+        tbody.innerHTML += `
+          <tr>
+            <td>&nbsp;</td>
+            <td>&nbsp;</td>
+            <td>&nbsp;</td>
+            <td>&nbsp;</td>
+            <td>&nbsp;</td>
+            <td>&nbsp;</td>
+          </tr>
+        `;
+      }
+
+      const finalGrandTotal = Math.max(0, sumRooms - discount);
       document.getElementById('pItemsFoot').innerHTML = `
         <tr>
-          <td colspan="4" style="text-align:center;font-weight:700;">${thaiBahtText(printGrandTotal)}</td>
-          <td style="text-align:right;font-weight:700;">รวมยอดเงิน</td>
-          <td style="text-align:right;font-weight:700;">${printGrandTotal.toLocaleString('th-TH', { minimumFractionDigits: 2 })}</td>
+          <td colspan="4" style="text-align:center;font-weight:700;">${thaiBahtText(finalGrandTotal)}</td>
+          <td style="text-align:right;font-weight:700;" class="nowrap">รวมยอดเงิน</td>
+          <td style="text-align:right;font-weight:700;" class="nowrap">${finalGrandTotal.toLocaleString('th-TH', { minimumFractionDigits: 2 })}</td>
         </tr>
       `;
 
@@ -748,7 +770,6 @@
       printBtn.disabled = false;
     }
   }
-  // ระบบรายงานผู้เข้าพัก (A4)
   function openReportModal() {
     const today = new Date().toISOString().split('T')[0];
     document.getElementById('reportStartDate').value = today;

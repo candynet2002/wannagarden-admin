@@ -665,14 +665,26 @@
     try {
       let docNo = b.baseId;
 
-   if (currentPrintDocType === 'receipt') {
-     document.getElementById('pCustPhoneWrap').style.display = 'none';
-     document.getElementById('pSignerLabel').innerText = 'ผู้รับเงิน';
-   } else {
-     document.getElementById('pCustPhoneWrap').style.display = 'inline';
-     document.getElementById('pCustPhone').innerText = b.phone;
-     document.getElementById('pSignerLabel').innerText = 'ผู้รับจอง / เจ้าหน้าที่';
-   }
+      if (currentPrintDocType === 'receipt') {
+        let finalBillNo = b.billNo ? b.billNo.trim() : '';
+        if (!finalBillNo) {
+          const res = await fetch(`${API_BASE_URL}/api/admin/issue-bill`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ pin: currentPin, rowNumbers: b.rowNumbers, billDate: billDateVal })
+          });
+          const result = await res.json();
+          if (!result.success) {
+            alert(result.message || 'ไม่สามารถออกเลขที่บิลได้');
+            return;
+          }
+          finalBillNo = result.billNo;
+          b.billNo = finalBillNo;
+          const activeCard = document.querySelector(`.status-card.${currentFilter}`);
+          filterBookings(currentFilter, activeCard);
+        }
+        docNo = finalBillNo;
+      }
 
       const billDateObj = new Date(billDateVal);
       document.getElementById('pDocTitle').innerText = currentPrintDocType === 'receipt' ? 'ใบเสร็จรับเงิน' : 'ใบยืนยันการจองห้องพัก';
@@ -690,7 +702,6 @@
         document.getElementById('pCustPhone').innerText = b.phone;
         document.getElementById('pSignerLabel').innerText = 'ผู้รับจอง / เจ้าหน้าที่';
       }
-
       const checkInDate = new Date(b.checkIn);
       const checkOutDate = new Date(b.checkOut);
       let stayText = '';
@@ -749,7 +760,7 @@
         `;
       }
 
-      const totalRowsTarget = 15;
+      const totalRowsTarget = 14;
       for (let emptyIdx = rowCount; emptyIdx < totalRowsTarget; emptyIdx++) {
         tbody.innerHTML += `
           <tr>
@@ -782,6 +793,7 @@
       printBtn.disabled = false;
     }
   }
+
   function openReportModal() {
     const today = new Date().toISOString().split('T')[0];
     document.getElementById('reportStartDate').value = today;

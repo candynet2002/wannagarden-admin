@@ -13,7 +13,7 @@
       "purpose": "any maskable"
     },
     {
-      "src": "app-icon.png",
+      "src": "/app-icon.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any maskable"

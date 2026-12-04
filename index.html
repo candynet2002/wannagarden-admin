@@ -85,7 +85,7 @@
     .r-header { border-bottom: 1.5px solid #000; padding-bottom: 8px; }
     .r-header-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
     .r-logo-info { display: flex; gap: 10px; align-items: center; }
-    .r-logo-info img { width: 54px; height: 54px; object-fit: contain; flex-shrink: 0; }
+    .r-logo-info img { width: 72px; height: 72px; object-fit: contain; flex-shrink: 0; }
     .r-title-box { text-align: right; flex-shrink: 0; }
     .r-title { font-size: 16px; font-weight: 700; border: 1.5px solid #000; padding: 2px 10px; display: inline-block; margin-bottom: 4px; white-space: nowrap; }
     .r-cust { margin: 8px 0; line-height: 1.45; font-size: 12px; }
@@ -269,7 +269,7 @@
   </div>
 </div>
 
-<!-- 4. พื้นที่พิมพ์ใบเสร็จรับเงิน / ใบจอง ขนาด A5 แนวตั้ง (ตาราง 12 บรรทัด) -->
+<!-- 4. พื้นที่พิมพ์ใบเสร็จรับเงิน / ใบจอง ขนาด A5 แนวตั้ง (ตาราง 15 บรรทัด) -->
 <div id="printArea">
   <div class="receipt-box">
     <div>
@@ -277,16 +277,16 @@
         <div class="r-header-top">
           <div class="r-logo-info">
             <img src="bill-logo.png" alt="Wanna Garden Logo">
-            <div>
-              <div style="font-size:15px;font-weight:700;">วรรณา การ์เด้น รีสอร์ท</div>
-              <div style="font-size:11.5px;">24/1 หมู่ 1 ต.เกาะตาเลี้ยง อ.ศรีสำโรง จ.สุโขทัย 64120</div>
-              <div style="font-size:11px;">โทร. 088-280-4421, 086-677-8722 | เลขผู้เสียภาษี 3640600067784</div>
+            <div style="line-height: 1.4;">
+              <div style="font-size:19px;font-weight:700;margin-bottom:2px;">วรรณา การ์เด้น รีสอร์ท</div>
+              <div style="font-size:12px;">24/1 หมู่ 1 ต.เกาะตาเลี้ยง อ.ศรีสำโรง จ.สุโขทัย 64120</div>
+              <div style="font-size:12px;">โทร. 088-280-4421, 086-677-8722 | เลขประจำตัวผู้เสียภาษี 3640600067784</div>
             </div>
           </div>
           <div class="r-title-box">
             <div class="r-title" id="pDocTitle">ใบเสร็จรับเงิน</div>
-            <div style="font-size:11.5px;"><strong>เลขที่:</strong> <span id="pBillNo"></span></div>
-            <div style="font-size:11.5px;"><strong>วันที่:</strong> <span id="pDate"></span></div>
+            <div style="font-size:12px;"><strong>เลขที่:</strong> <span id="pBillNo"></span></div>
+            <div style="font-size:12px;"><strong>วันที่:</strong> <span id="pDate"></span></div>
           </div>
         </div>
       </div>
@@ -311,20 +311,26 @@
         <tbody id="pItemsBody"></tbody>
         <tfoot id="pItemsFoot"></tfoot>
       </table>
+
+      <!-- หมายเหตุ ย้ายมาอยู่ชิดใต้แถวยอดเงินตัวหนังสือทันที -->
+      <div style="margin-top: 6px; font-size: 12px; line-height: 1.45;">
+        <strong>หมายเหตุ:</strong> <span id="pStayNote"></span>
+      </div>
     </div>
 
     <div class="r-footer">
-      <div style="text-align:left; line-height: 1.55; max-width: 62%;">
-        <div><strong>หมายเหตุ:</strong> <span id="pStayNote"></span></div>
-        <div style="font-size:10.5px;">* ขอบคุณที่ใช้บริการ วรรณา การ์เด้น รีสอร์ท</div>
+      <div style="text-align:left;">
+        <div style="font-size:11.5px;">* ขอบคุณที่ใช้บริการ วรรณา การ์เด้น รีสอร์ท</div>
       </div>
-      <div style="text-align:center; min-width: 175px;">
-        <div style="margin-top:22px;">_________________________</div>
-        <div id="pSignerLabel">ผู้รับเงิน ( พีรวัตร์ ศิริศรีวัลลภ )</div>
+      <div style="text-align:center; min-width: 210px; font-size: 13px; line-height: 1.45;">
+        <div style="margin-top:24px;">_____________________________</div>
+        <div>( พีรวัตร์ ศิริศรีวัลลภ )</div>
+        <div id="pSignerLabel" style="font-weight: 600;">ผู้รับเงิน</div>
       </div>
     </div>
   </div>
 </div>
+
 
 <!-- 5. พื้นที่พิมพ์รายงานผู้เข้าพัก ขนาด A4 -->
 <div id="reportPrintArea">
@@ -657,26 +663,14 @@
     try {
       let docNo = b.baseId;
 
-      if (currentPrintDocType === 'receipt') {
-        let finalBillNo = b.billNo;
-        if (!finalBillNo) {
-          const res = await fetch(`${API_BASE_URL}/api/admin/issue-bill`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ pin: currentPin, rowNumbers: b.rowNumbers, billDate: billDateVal })
-          });
-          const result = await res.json();
-          if (!result.success) {
-            alert(result.message || 'ไม่สามารถออกเลขที่บิลได้');
-            return;
-          }
-          finalBillNo = result.billNo;
-          b.billNo = finalBillNo;
-          const activeCard = document.querySelector(`.status-card.${currentFilter}`);
-          filterBookings(currentFilter, activeCard);
-        }
-        docNo = finalBillNo;
-      }
+   if (currentPrintDocType === 'receipt') {
+     document.getElementById('pCustPhoneWrap').style.display = 'none';
+     document.getElementById('pSignerLabel').innerText = 'ผู้รับเงิน';
+   } else {
+     document.getElementById('pCustPhoneWrap').style.display = 'inline';
+     document.getElementById('pCustPhone').innerText = b.phone;
+     document.getElementById('pSignerLabel').innerText = 'ผู้รับจอง / เจ้าหน้าที่';
+   }
 
       const billDateObj = new Date(billDateVal);
       document.getElementById('pDocTitle').innerText = currentPrintDocType === 'receipt' ? 'ใบเสร็จรับเงิน' : 'ใบยืนยันการจองห้องพัก';
@@ -753,7 +747,7 @@
         `;
       }
 
-      const totalRowsTarget = 18;
+      const totalRowsTarget = 15;
       for (let emptyIdx = rowCount; emptyIdx < totalRowsTarget; emptyIdx++) {
         tbody.innerHTML += `
           <tr>

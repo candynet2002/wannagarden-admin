@@ -908,7 +908,7 @@
       const balanceBox = document.getElementById('pBalanceDueBox');
 
       // ตรวจสอบว่าต้องแสดงกล่องยอดค้างชำระ + QR กรุงไทยหรือไม่ (แสดงเฉพาะใบจองที่มียอดค้าง > 0)
-      let totalRowsTarget = 14;
+      let totalRowsTarget = 15;
       if (currentPrintDocType === 'booking' && currentBalanceDue > 0) {
         balanceBox.style.display = 'flex';
         document.getElementById('pBalanceDueAmount').innerText = `${currentBalanceDue.toLocaleString('th-TH', { minimumFractionDigits: 2 })} บาท`;

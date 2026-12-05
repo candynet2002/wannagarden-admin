@@ -252,9 +252,9 @@
     </div>
   </div>
 </div>
-<!-- หน้าต่างแอดมินสร้างการจองใหม่ (โทรจอง / Walk-in ไม่มีมัดจำ) -->
+<!-- หน้าต่างแอดมินสร้างการจองใหม่ (โทรจอง / Walk-in ไม่มีมัดจำ + ปรับราคาและส่วนลดได้ทันที) -->
 <div id="adminBookModal" class="modal-overlay">
-  <div class="modal-box" style="max-width:460px;">
+  <div class="modal-box" style="max-width:480px;">
     <h3 style="margin:0 0 8px 0; color:#15803d;">➕ จองห้องพัก (โทรจอง / หน้างาน)</h3>
     
     <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
@@ -271,6 +271,35 @@
     <label>เลือกห้องพักที่ว่าง (<span id="abNightsText">1</span> คืน):</label>
     <div id="abRoomsGrid" style="display:grid; grid-template-columns:repeat(4, 1fr); gap:6px; margin-top:4px;">
       <div style="grid-column:span 4; text-align:center; font-size:12px; color:#64748b; padding:10px;">กำลังตรวจสอบห้องว่าง...</div>
+    </div>
+
+    <!-- ตารางแสดงรายการห้องพักที่เลือก (แก้ราคาต่อห้องได้ + ช่องลดเหมารวมทั้งบิล) -->
+    <div id="abSelectedPriceSection" style="display:none; margin-top:12px;">
+      <label style="margin-top:0; color:#1e3a8a;">สรุปรายการห้องพัก (แก้ราคาต่อคืนตรงช่องได้เลย):</label>
+      <table class="preview-bill-table">
+        <thead>
+          <tr>
+            <th style="text-align:left;">ห้องพัก</th>
+            <th style="width:55px;">จำนวน</th>
+            <th style="width:95px;">ราคา/คืน</th>
+            <th style="width:85px;">รวมเงิน</th>
+          </tr>
+        </thead>
+        <tbody id="abPriceTableBody"></tbody>
+        <tfoot>
+          <tr>
+            <td colspan="3" style="text-align:right; font-weight:600; color:#d97706;">ส่วนลดเหมารวมทั้งบิล (บาท):</td>
+            <td style="text-align:right;">
+              <input type="number" id="abLumpSumDiscount" value="0" min="0" oninput="recalcAdminBookTotals()" 
+                style="width:85px; padding:4px 6px; text-align:right; font-weight:700; color:#d97706; border:1.5px solid #f59e0b; border-radius:5px; font-size:13.5px;">
+            </td>
+          </tr>
+          <tr style="background:#f0fdf4; font-weight:700;">
+            <td colspan="3" style="text-align:right; color:#15803d;">ยอดรวมสุทธิทั้งหมด:</td>
+            <td style="text-align:right; color:#15803d; font-size:14.5px;" id="abGrandNetTotal">0.00</td>
+          </tr>
+        </tfoot>
+      </table>
     </div>
 
     <label>ชื่อผู้จอง / ชื่อลูกค้า *:</label>
@@ -290,30 +319,18 @@
       </div>
     </div>
 
-    <label>ส่วนลดพิเศษ (กำหนดโดยแอดมิน):</label>
-    <select id="abDiscountType" onchange="recalcAdminBook()">
-      <option value="none">ไม่มีส่วนลด (ราคาเต็ม)</option>
-      <option value="per_room">ลดรายห้อง (บาท / ห้อง / คืน)</option>
-      <option value="lump_sum">ลดเหมารวมทั้งบิล (บาท)</option>
-    </select>
-
-    <div id="abDiscountInputBox" style="display:none;">
-      <label id="abDiscountLabel">จำนวนส่วนลด (บาท):</label>
-      <input type="number" id="abDiscountVal" value="0" min="0" oninput="recalcAdminBook()">
-    </div>
-
     <label>การชำระเงิน:</label>
-    <select id="abPayMode" onchange="recalcAdminBook()">
+    <select id="abPayMode" onchange="recalcAdminBookTotals()">
       <option value="no_deposit">ไม่มีมัดจำ (ชำระหน้างานตอนเช็กอิน = 0 บ.)</option>
       <option value="paid_now">ชำระเงินแล้ว (ระบุยอดเงินที่รับ)</option>
     </select>
 
     <div id="abPaidInputBox" style="display:none;">
       <label>ยอดเงินที่รับมาแล้ว (บาท):</label>
-      <input type="number" id="abPaidAmount" value="0" min="0">
+      <input type="number" id="abPaidAmount" value="0" min="0" oninput="recalcAdminBookTotals()">
     </div>
 
-    <div class="calc-summary" id="abSummaryBox">กรุณาเลือกห้องพักด้านบน</div>
+    <div class="calc-summary" id="abSummaryBox" style="display:none;"></div>
 
     <div style="display:flex; gap:8px; margin-top:14px;">
       <button type="button" class="btn" style="background:#94a3b8; color:#fff; flex:1;" onclick="closeAdminBookModal()">ยกเลิก</button>
@@ -321,6 +338,7 @@
     </div>
   </div>
 </div>
+
 
 <!-- 3. หน้าต่างตั้งค่าพิมพ์รายงานผู้เข้าพัก (A4) -->
 <div id="reportModal" class="modal-overlay">
@@ -1073,7 +1091,7 @@
     setTimeout(() => { window.print(); }, 150);
   }
   // =========================================================
-  // ระบบแอดมินจองห้องพักหน้างาน / โทรจอง (ไม่มีมัดจำ)
+  // ระบบแอดมินจองห้องพักหน้างาน / โทรจอง (ปรับราคาแต่ละห้อง + ส่วนลดเหมาได้ทันที)
   // =========================================================
   let abAvailableRoomsData = [];
   let abSelectedRoomIds = [];
@@ -1089,10 +1107,11 @@
     document.getElementById('abCustPhone').value = '';
     document.getElementById('abCustAddress').value = '';
     document.getElementById('abCustTaxId').value = '';
-    document.getElementById('abDiscountType').value = 'none';
-    document.getElementById('abDiscountVal').value = 0;
+    document.getElementById('abLumpSumDiscount').value = 0;
     document.getElementById('abPayMode').value = 'no_deposit';
     document.getElementById('abPaidAmount').value = 0;
+    document.getElementById('abSelectedPriceSection').style.display = 'none';
+    document.getElementById('abSummaryBox').style.display = 'none';
     abSelectedRoomIds = [];
 
     document.getElementById('adminBookModal').style.display = 'flex';
@@ -1110,6 +1129,7 @@
 
     if (!checkIn || !checkOut || checkIn >= checkOut) {
       grid.innerHTML = `<div style="grid-column:span 4; text-align:center; color:#ef4444; font-size:12px; padding:8px;">วันที่ออกต้องมากกว่าวันที่เข้าพัก</div>`;
+      document.getElementById('abSelectedPriceSection').style.display = 'none';
       return;
     }
 
@@ -1120,6 +1140,8 @@
 
     grid.innerHTML = `<div style="grid-column:span 4; text-align:center; color:#64748b; font-size:12px; padding:8px;">⏳ กำลังเช็กห้องว่าง...</div>`;
     abSelectedRoomIds = [];
+    document.getElementById('abSelectedPriceSection').style.display = 'none';
+    document.getElementById('abSummaryBox').style.display = 'none';
 
     try {
       const res = await fetch(`${API_BASE_URL}/api/rooms?checkIn=${checkIn}&checkOut=${checkOut}`);
@@ -1143,7 +1165,6 @@
           `;
         }
       });
-      recalcAdminBook();
     } catch (e) {
       grid.innerHTML = `<div style="grid-column:span 4; text-align:center; color:#ef4444; font-size:12px;">โหลดข้อมูลห้องไม่สำเร็จ</div>`;
     }
@@ -1163,37 +1184,70 @@
       btn.style.borderColor = '#16a34a';
       btn.style.color = '#15803d';
     }
-    recalcAdminBook();
+    renderAdminBookPriceTable();
   }
-  function recalcAdminBook() {
-    const checkIn = document.getElementById('abCheckIn').value;
-    const checkOut = document.getElementById('abCheckOut').value;
-    const nights = (checkIn && checkOut && checkOut > checkIn) ? Math.round((new Date(checkOut) - new Date(checkIn)) / (1000 * 60 * 60 * 24)) : 1;
 
-    let totalRoomPrice = 0;
-    abSelectedRoomIds.forEach(rId => {
-      const rObj = abAvailableRoomsData.find(r => r.roomId === rId);
-      if (rObj) totalRoomPrice += (Number(rObj.price) * nights);
-    });
-
-    const dType = document.getElementById('abDiscountType').value;
-    const dBox = document.getElementById('abDiscountInputBox');
-    const dVal = Number(document.getElementById('abDiscountVal').value || 0);
-    let totalDiscount = 0;
-
-    if (dType === 'none') {
-      dBox.style.display = 'none';
-    } else if (dType === 'per_room') {
-      dBox.style.display = 'block';
-      document.getElementById('abDiscountLabel').innerText = `ส่วนลดต่อห้อง/คืน [x ${abSelectedRoomIds.length} ห้อง x ${nights} คืน]:`;
-      totalDiscount = dVal * abSelectedRoomIds.length * nights;
-    } else if (dType === 'lump_sum') {
-      dBox.style.display = 'block';
-      document.getElementById('abDiscountLabel').innerText = 'ส่วนลดเหมารวมทั้งบิล (บาท):';
-      totalDiscount = dVal;
+  function renderAdminBookPriceTable() {
+    const section = document.getElementById('abSelectedPriceSection');
+    const summaryBox = document.getElementById('abSummaryBox');
+    if (abSelectedRoomIds.length === 0) {
+      section.style.display = 'none';
+      summaryBox.style.display = 'none';
+      return;
     }
 
-    const netPrice = Math.max(0, totalRoomPrice - totalDiscount);
+    section.style.display = 'block';
+    summaryBox.style.display = 'block';
+
+    const checkIn = document.getElementById('abCheckIn').value;
+    const checkOut = document.getElementById('abCheckOut').value;
+    const nights = Math.max(1, Math.round((new Date(checkOut) - new Date(checkIn)) / (1000 * 60 * 60 * 24)));
+
+    // เก็บราคาที่แอดมินอาจพิมพ์แก้ไว้ก่อนหน้า (ถ้ามี)
+    const oldPrices = {};
+    document.querySelectorAll('#abPriceTableBody .ab-room-price-input').forEach(inp => {
+      oldPrices[inp.dataset.room] = inp.value;
+    });
+
+    const tbody = document.getElementById('abPriceTableBody');
+    tbody.innerHTML = '';
+
+    abSelectedRoomIds.forEach((rId, i) => {
+      const rObj = abAvailableRoomsData.find(r => r.roomId === rId);
+      const defaultPrice = oldPrices[rId] !== undefined ? oldPrices[rId] : (rObj ? Number(rObj.price) : 550);
+      const lineTotal = Number(defaultPrice) * nights;
+
+      tbody.innerHTML += `
+        <tr>
+          <td><strong>${rId}</strong></td>
+          <td style="text-align:center;">${nights} คืน</td>
+          <td style="text-align:right;">
+            <input type="number" class="unit-price-input ab-room-price-input" data-room="${rId}" data-default="${rObj ? rObj.price : 550}" data-nights="${nights}" value="${defaultPrice}" min="0" oninput="recalcAdminBookTotals()">
+          </td>
+          <td style="text-align:right; font-weight:600;" id="abLineTotal_${i}">${lineTotal.toLocaleString('th-TH', { minimumFractionDigits: 2 })}</td>
+        </tr>
+      `;
+    });
+
+    recalcAdminBookTotals();
+  }
+  function recalcAdminBookTotals() {
+    const inputs = document.querySelectorAll('#abPriceTableBody .ab-room-price-input');
+    let sumRooms = 0;
+
+    inputs.forEach((inp, i) => {
+      const uPrice = Number(inp.value || 0);
+      const nights = Number(inp.dataset.nights || 1);
+      const lineSum = uPrice * nights;
+      sumRooms += lineSum;
+      const cell = document.getElementById(`abLineTotal_${i}`);
+      if (cell) cell.innerText = lineSum.toLocaleString('th-TH', { minimumFractionDigits: 2 });
+    });
+
+    const lumpDiscount = Number(document.getElementById('abLumpSumDiscount').value || 0);
+    const netPrice = Math.max(0, sumRooms - lumpDiscount);
+    document.getElementById('abGrandNetTotal').innerText = netPrice.toLocaleString('th-TH', { minimumFractionDigits: 2 });
+
     const payMode = document.getElementById('abPayMode').value;
     const paidBox = document.getElementById('abPaidInputBox');
 
@@ -1202,18 +1256,14 @@
       document.getElementById('abPaidAmount').value = 0;
     } else {
       paidBox.style.display = 'block';
-      if (Number(document.getElementById('abPaidAmount').value) === 0 && netPrice > 0) {
-        document.getElementById('abPaidAmount').value = netPrice;
-      }
     }
 
     const paidNow = payMode === 'no_deposit' ? 0 : Number(document.getElementById('abPaidAmount').value || 0);
     const balance = Math.max(0, netPrice - paidNow);
 
     document.getElementById('abSummaryBox').innerHTML = `
-      ห้องที่เลือก: <strong>${abSelectedRoomIds.length > 0 ? abSelectedRoomIds.join(', ') : '-'}</strong> (${nights} คืน)<br>
-      ราคาเต็ม: <strong>${totalRoomPrice.toLocaleString()}</strong> บ. | ส่วนลด: <strong style="color:#d97706;">-${totalDiscount.toLocaleString()}</strong> บ.<br>
-      ยอดสุทธิ: <strong style="color:#15803d;">${netPrice.toLocaleString()}</strong> บ. | ค้างชำระหน้างาน: <strong style="color:#ef4444;">${balance.toLocaleString()}</strong> บ.
+      ยอดสุทธิหลังหักส่วนลด: <strong style="color:#15803d; font-size:14px;">${netPrice.toLocaleString()}</strong> บ.<br>
+      ชำระแล้ว: <strong style="color:#2563eb;">${paidNow.toLocaleString()}</strong> บ. | ค้างชำระหน้างาน: <strong style="color:#ef4444;">${balance.toLocaleString()}</strong> บ.
     `;
   }
 
@@ -1225,21 +1275,35 @@
 
     const checkIn = document.getElementById('abCheckIn').value;
     const checkOut = document.getElementById('abCheckOut').value;
-    const nights = Math.round((new Date(checkOut) - new Date(checkIn)) / (1000 * 60 * 60 * 24));
     const address = document.getElementById('abCustAddress').value.trim() || '-';
     const taxId = document.getElementById('abCustTaxId').value.trim() || '';
 
-    const dType = document.getElementById('abDiscountType').value;
-    const dVal = Number(document.getElementById('abDiscountVal').value || 0);
-    let totalDiscount = 0;
-    let discountNote = '';
-    if (dType === 'per_room' && dVal > 0) {
-      totalDiscount = dVal * abSelectedRoomIds.length * nights;
-      discountNote = `ลดห้องละ ${dVal} บ./คืน`;
-    } else if (dType === 'lump_sum' && dVal > 0) {
-      totalDiscount = dVal;
-      discountNote = `ลดเหมารวม ${dVal} บ.`;
-    }
+    // คำนวณส่วนต่างกรณีแอดมินแก้ราคาต่อห้อง + ส่วนลดเหมารวมทั้งบิล
+    const inputs = document.querySelectorAll('#abPriceTableBody .ab-room-price-input');
+    let standardTotal = 0;
+    let customRoomsTotal = 0;
+    let customPriceNotes = [];
+
+    inputs.forEach(inp => {
+      const room = inp.dataset.room;
+      const nights = Number(inp.dataset.nights || 1);
+      const stdPrice = Number(inp.dataset.default || 0);
+      const newPrice = Number(inp.value || 0);
+
+      standardTotal += (stdPrice * nights);
+      customRoomsTotal += (newPrice * nights);
+      if (newPrice !== stdPrice) {
+        customPriceNotes.push(`${room} ปรับเป็น ${newPrice} บ./คืน`);
+      }
+    });
+
+    const lumpDiscount = Number(document.getElementById('abLumpSumDiscount').value || 0);
+    const roomPriceDiff = Math.max(0, standardTotal - customRoomsTotal);
+    const totalDiscountToSave = roomPriceDiff + lumpDiscount;
+
+    let noteParts = [...customPriceNotes];
+    if (lumpDiscount > 0) noteParts.push(`ลดเหมารวม ${lumpDiscount} บ.`);
+    const discountNote = noteParts.join(', ');
 
     const payMode = document.getElementById('abPayMode').value;
     const paidAmount = payMode === 'no_deposit' ? 0 : Number(document.getElementById('abPaidAmount').value || 0);
@@ -1250,7 +1314,6 @@
     btn.disabled = true;
 
     try {
-      // 1. บันทึกการจองลงระบบ (ไม่มีสลิป)
       const bookRes = await fetch(`${API_BASE_URL}/api/bookings`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -1262,7 +1325,7 @@
           phone,
           address,
           taxId,
-          paymentType: paidAmount > 0 ? 'deposit' : 'deposit',
+          paymentType: 'deposit',
           depositAmount: paidAmount
         })
       });
@@ -1272,7 +1335,6 @@
         return;
       }
 
-      // 2. โหลดข้อมูลล่าสุดเพื่อหาเลขแถวของบิลที่เพิ่งสร้าง แล้วอนุมัติ (confirmed) + บันทึกส่วนลดทันที
       const listRes = await fetch(`${API_BASE_URL}/api/admin/bookings`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -1290,7 +1352,7 @@
               rowNumbers: createdBooking.rowNumbers,
               newStatus: 'confirmed',
               confirmedPaidAmount: paidAmount,
-              discount: totalDiscount,
+              discount: totalDiscountToSave,
               discountNote: discountNote
             })
           });
@@ -1307,6 +1369,7 @@
       btn.disabled = false;
     }
   }
+
 
 
   if ('serviceWorker' in navigator) {

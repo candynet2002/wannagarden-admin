@@ -249,13 +249,21 @@
 <!-- 3. หน้าต่างตั้งค่าพิมพ์รายงานผู้เข้าพัก (A4) -->
 <div id="reportModal" class="modal-overlay">
   <div class="modal-box">
-    <h3 style="margin:0 0 8px 0; color:#1e3a8a;">📊 พิมพ์รายงานผู้เข้าพัก</h3>
-    <label>เลือกข้อมูลที่ต้องการพิมพ์:</label>
+    <h3 style="margin:0 0 8px 0; color:#1e3a8a;">📊 พิมพ์รายงานผู้เข้าพัก (A4)</h3>
+    <label>เลือกรูปแบบรายงาน:</label>
     <select id="reportFilterMode" onchange="toggleReportDateFilter()">
-      <option value="current_tab">ตามหมวดหมู่ที่เปิดอยู่บนหน้าจอ</option>
-      <option value="by_checkin">กรองตามวันที่เข้าพัก (Check-in)</option>
+      <option value="daily_room_status">สรุปสถานะห้องพักรายวัน (วันนี้ใครพักห้องไหน)</option>
+      <option value="current_tab">สรุปรายการจองตามหมวดหมู่ที่เปิดอยู่บนหน้าจอ</option>
+      <option value="by_checkin">สรุปยอดจองตามช่วงวันที่เช็กอิน (Check-in)</option>
     </select>
 
+    <!-- ตัวเลือกสำหรับ: รายงานรายวัน -->
+    <div id="reportSingleDateBox" style="display:block;">
+      <label>เลือกวันที่ต้องการดูรายงานห้องพัก:</label>
+      <input type="date" id="reportTargetDate">
+    </div>
+
+    <!-- ตัวเลือกสำหรับ: ช่วงวันที่เช็กอิน -->
     <div id="reportDateBox" style="display:none;">
       <label>ตั้งแต่วันที่เข้าพัก:</label>
       <input type="date" id="reportStartDate">
@@ -269,6 +277,7 @@
     </div>
   </div>
 </div>
+
 
 <!-- 4. พื้นที่พิมพ์ใบเสร็จรับเงิน / ใบจอง ขนาด A5 แนวตั้ง (ตาราง 15 บรรทัด) -->
 <div id="printArea">
@@ -795,77 +804,199 @@
     }
   }
 
+  // รายชื่อห้องพักทั้งหมดของรีสอร์ท (เรียงตามลำดับที่ต้องการให้แสดงในรายงานรายวัน)
+  const ALL_RESORT_ROOMS = ['D1', 'D2', 'D3', 'D4', 'D5', 'V2', 'V3', 'V4', 'V5', 'A1', 'A2', 'VIP'];
+
   function openReportModal() {
     const today = new Date().toISOString().split('T')[0];
+    document.getElementById('reportTargetDate').value = today;
     document.getElementById('reportStartDate').value = today;
     document.getElementById('reportEndDate').value = today;
+    document.getElementById('reportFilterMode').value = 'daily_room_status';
+    toggleReportDateFilter();
     document.getElementById('reportModal').style.display = 'flex';
   }
+
   function closeReportModal() { document.getElementById('reportModal').style.display = 'none'; }
+
   function toggleReportDateFilter() {
     const mode = document.getElementById('reportFilterMode').value;
+    document.getElementById('reportSingleDateBox').style.display = mode === 'daily_room_status' ? 'block' : 'none';
     document.getElementById('reportDateBox').style.display = mode === 'by_checkin' ? 'block' : 'none';
   }
 
   function printGuestReport() {
     const mode = document.getElementById('reportFilterMode').value;
-    let targetList = [];
-    let subTitle = '';
-
-    if (mode === 'by_checkin') {
-      const sDate = document.getElementById('reportStartDate').value;
-      const eDate = document.getElementById('reportEndDate').value;
-      if (!sDate || !eDate) return alert('กรุณาเลือกช่วงวันที่เข้าพัก');
-      targetList = allBookings.filter(b => b.checkIn >= sDate && b.checkIn <= eDate && b.status !== 'cancelled');
-      subTitle = `ช่วงวันที่เข้าพัก: ${sDate} ถึง ${eDate} (ไม่รวมรายการยกเลิก)`;
-    } else {
-      const tabNames = { pending: 'รออนุมัติ', confirmed: 'ยืนยันแล้ว', cancelled: 'ยกเลิก', all: 'ทั้งหมด' };
-      targetList = currentFilter === 'all' ? allBookings : allBookings.filter(b => b.status === currentFilter);
-      subTitle = `หมวดหมู่: ${tabNames[currentFilter]}`;
-    }
-
-    document.getElementById('repSubTitle').innerText = subTitle;
     const now = new Date();
     document.getElementById('repPrintTime').innerText = `${now.getDate()}/${now.getMonth()+1}/${now.getFullYear()+543} ${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')} น.`;
 
+    const thead = document.querySelector('#reportPrintArea table thead');
     const tbody = document.getElementById('repTableBody');
+    const tfoot = document.getElementById('repTableFoot');
     tbody.innerHTML = '';
-    let sumNet = 0, sumPaid = 0;
+    tfoot.innerHTML = '';
 
-    targetList.forEach((b, i) => {
-      const net = Math.max(0, b.totalPrice - Number(b.discount || 0));
-      if (b.status !== 'cancelled') {
-        sumNet += net;
-        sumPaid += Number(b.paidAmount || 0);
-      }
-      const stText = b.status === 'pending' ? 'รออนุมัติ' : (b.status === 'confirmed' ? 'ยืนยันแล้ว' : 'ยกเลิก');
-      tbody.innerHTML += `
+    // =========================================================
+    // โหมดที่ 1: รายงานสถานะห้องพักรายวัน (วันนี้ห้องไหนมีใครพักบ้าง)
+    // =========================================================
+    if (mode === 'daily_room_status') {
+      const targetDate = document.getElementById('reportTargetDate').value;
+      if (!targetDate) return alert('กรุณาเลือกวันที่ต้องการดูรายงาน');
+
+      const dObj = new Date(targetDate);
+      document.getElementById('repSubTitle').innerText = `รายงานผู้เข้าพักและสถานะห้องพักประจำวันที่ ${formatShortThaiDate(dObj)} (${targetDate})`;
+
+      thead.innerHTML = `
         <tr>
-          <td style="text-align:center;">${i + 1}</td>
-          <td style="text-align:center;">${b.baseId}</td>
-          <td>${b.customerName}<br><span style="font-size:10.5px;">${b.phone}</span></td>
-          <td style="text-align:center;">${b.rooms.join(', ')}</td>
-          <td style="text-align:center;">${b.checkIn} ถึง ${b.checkOut} (${b.nights}ค.)</td>
-          <td style="text-align:right;">${net.toLocaleString()}</td>
-          <td style="text-align:right;">${Number(b.paidAmount || 0).toLocaleString()}</td>
-          <td style="text-align:center;">${stText}</td>
+          <th style="width:10%;">ห้องพัก</th>
+          <th style="width:20%;">สถานะวันนี้</th>
+          <th style="width:24%;">ชื่อผู้เข้าพัก / เบอร์โทร</th>
+          <th style="width:12%;">รหัสจอง</th>
+          <th style="width:20%;">ช่วงวันเข้าพัก - ออก</th>
+          <th style="width:14%;">ยอดค้างชำระ</th>
         </tr>
       `;
-    });
 
-    document.getElementById('repTableFoot').innerHTML = `
-      <tr>
-        <td colspan="5" style="text-align:right; font-weight:700;">รวมยอดทั้งหมด (${targetList.length} รายการ):</td>
-        <td style="text-align:right; font-weight:700;">${sumNet.toLocaleString()}</td>
-        <td style="text-align:right; font-weight:700;">${sumPaid.toLocaleString()}</td>
-        <td style="text-align:center; font-weight:700;">บาท</td>
-      </tr>
-    `;
+      // กรองเฉพาะบิลที่ยังไม่ถูกยกเลิก และคาบเกี่ยวกับวันที่เลือก (เข้าพัก <= targetDate < ออก)
+      const activeBookings = allBookings.filter(b => b.status !== 'cancelled' && b.checkIn <= targetDate && b.checkOut > targetDate);
+      // ตรวจสอบห้องที่ลูกค้าเช็กเอาต์ออกวันนี้ด้วย (เผื่อแม่บ้านต้องเข้าทำความสะอาด)
+      const checkoutTodayBookings = allBookings.filter(b => b.status !== 'cancelled' && b.checkOut === targetDate);
+
+      let occupiedCount = 0;
+
+      ALL_RESORT_ROOMS.forEach((roomName) => {
+        const roomUpper = roomName.toUpperCase();
+        // หาว่าห้องนี้มีคนพักค้างคืนในวันที่เลือกไหม
+        const staying = activeBookings.find(b => b.rooms.some(r => r.trim().toUpperCase() === roomUpper));
+        // หาว่าห้องนี้มีคนเพิ่งเช็กเอาต์ออกตอนเที่ยงของวันนี้ไหม
+        const checkingOut = checkoutTodayBookings.find(b => b.rooms.some(r => r.trim().toUpperCase() === roomUpper));
+
+        if (staying) {
+          occupiedCount++;
+          let activityTag = 'พักต่อเนื่อง';
+          if (staying.checkIn === targetDate && checkingOut) {
+            activityTag = 'ออก-เข้าใหม่วันนี้';
+          } else if (staying.checkIn === targetDate) {
+            activityTag = 'เข้าพักใหม่วันนี้';
+          }
+
+          const payBadge = staying.status === 'pending' ? ' (รออนุมัติ)' : '';
+          const balText = Number(staying.balanceDue || 0) > 0 ? `${Number(staying.balanceDue).toLocaleString()} บ.` : 'ชำระครบแล้ว';
+
+          tbody.innerHTML += `
+            <tr style="background:#f8fafc;">
+              <td style="text-align:center; font-weight:700; font-size:13px;">${roomName}</td>
+              <td style="text-align:center; font-weight:700;">${activityTag}${payBadge}</td>
+              <td><strong>${staying.customerName}</strong><br><span style="font-size:10.5px;">โทร: ${staying.phone}</span></td>
+              <td style="text-align:center;">${staying.baseId}</td>
+              <td style="text-align:center;">${staying.checkIn} ถึง ${staying.checkOut} (${staying.nights}ค.)</td>
+              <td style="text-align:right; font-weight:600;">${balText}</td>
+            </tr>
+          `;
+        } else if (checkingOut) {
+          tbody.innerHTML += `
+            <tr>
+              <td style="text-align:center; font-weight:700; font-size:13px;">${roomName}</td>
+              <td style="text-align:center; font-weight:600;">ออกวันนี้ (ทำความสะอาด)</td>
+              <td>${checkingOut.customerName} <span style="font-size:10.5px;">(${checkingOut.phone})</span></td>
+              <td style="text-align:center;">${checkingOut.baseId}</td>
+              <td style="text-align:center;">ออก ${checkingOut.checkOut}</td>
+              <td style="text-align:right;">-</td>
+            </tr>
+          `;
+        } else {
+          tbody.innerHTML += `
+            <tr>
+              <td style="text-align:center; font-weight:700; font-size:13px;">${roomName}</td>
+              <td style="text-align:center; color:#64748b;">ว่าง</td>
+              <td style="text-align:center; color:#94a3b8;">-</td>
+              <td style="text-align:center; color:#94a3b8;">-</td>
+              <td style="text-align:center; color:#94a3b8;">-</td>
+              <td style="text-align:right; color:#94a3b8;">-</td>
+            </tr>
+          `;
+        }
+      });
+
+      const emptyCount = ALL_RESORT_ROOMS.length - occupiedCount;
+      tfoot.innerHTML = `
+        <tr>
+          <td colspan="6" style="text-align:center; font-weight:700; padding:7px;">
+            สรุปห้องพักทั้งหมด ${ALL_RESORT_ROOMS.length} ห้อง &nbsp;|&nbsp; มีผู้เข้าพัก: ${occupiedCount} ห้อง &nbsp;|&nbsp; ห้องว่าง: ${emptyCount} ห้อง
+          </td>
+        </tr>
+      `;
+
+    // =========================================================
+    // โหมดที่ 2 และ 3: สรุปรายการจองตามแท็บ หรือตามช่วงวันที่เช็กอิน
+    // =========================================================
+    } else {
+      let targetList = [];
+      let subTitle = '';
+
+      if (mode === 'by_checkin') {
+        const sDate = document.getElementById('reportStartDate').value;
+        const eDate = document.getElementById('reportEndDate').value;
+        if (!sDate || !eDate) return alert('กรุณาเลือกช่วงวันที่เข้าพัก');
+        targetList = allBookings.filter(b => b.checkIn >= sDate && b.checkIn <= eDate && b.status !== 'cancelled');
+        subTitle = `ช่วงวันที่เช็กอิน: ${sDate} ถึง ${eDate} (ไม่รวมรายการยกเลิก)`;
+      } else {
+        const tabNames = { pending: 'รออนุมัติ', confirmed: 'ยืนยันแล้ว', cancelled: 'ยกเลิก', all: 'ทั้งหมด' };
+        targetList = currentFilter === 'all' ? allBookings : allBookings.filter(b => b.status === currentFilter);
+        subTitle = `หมวดหมู่: ${tabNames[currentFilter]}`;
+      }
+
+      document.getElementById('repSubTitle').innerText = subTitle;
+      thead.innerHTML = `
+        <tr>
+          <th style="width:6%;">ลำดับ</th>
+          <th style="width:12%;">รหัสจอง</th>
+          <th style="width:20%;">ชื่อผู้เข้าพัก / เบอร์โทร</th>
+          <th style="width:11%;">ห้องพัก</th>
+          <th style="width:17%;">เข้าพัก - ออก</th>
+          <th style="width:11%;">ยอดสุทธิ</th>
+          <th style="width:11%;">รับแล้ว</th>
+          <th style="width:12%;">สถานะ</th>
+        </tr>
+      `;
+
+      let sumNet = 0, sumPaid = 0;
+      targetList.forEach((b, i) => {
+        const net = Math.max(0, b.totalPrice - Number(b.discount || 0));
+        if (b.status !== 'cancelled') {
+          sumNet += net;
+          sumPaid += Number(b.paidAmount || 0);
+        }
+        const stText = b.status === 'pending' ? 'รออนุมัติ' : (b.status === 'confirmed' ? 'ยืนยันแล้ว' : 'ยกเลิก');
+        tbody.innerHTML += `
+          <tr>
+            <td style="text-align:center;">${i + 1}</td>
+            <td style="text-align:center;">${b.baseId}</td>
+            <td>${b.customerName}<br><span style="font-size:10.5px;">${b.phone}</span></td>
+            <td style="text-align:center;">${b.rooms.join(', ')}</td>
+            <td style="text-align:center;">${b.checkIn} ถึง ${b.checkOut} (${b.nights}ค.)</td>
+            <td style="text-align:right;">${net.toLocaleString()}</td>
+            <td style="text-align:right;">${Number(b.paidAmount || 0).toLocaleString()}</td>
+            <td style="text-align:center;">${stText}</td>
+          </tr>
+        `;
+      });
+
+      tfoot.innerHTML = `
+        <tr>
+          <td colspan="5" style="text-align:right; font-weight:700;">รวมยอดทั้งหมด (${targetList.length} รายการ):</td>
+          <td style="text-align:right; font-weight:700;">${sumNet.toLocaleString()}</td>
+          <td style="text-align:right; font-weight:700;">${sumPaid.toLocaleString()}</td>
+          <td style="text-align:center; font-weight:700;">บาท</td>
+        </tr>
+      `;
+    }
 
     closeReportModal();
     document.body.className = 'print-a4';
     setTimeout(() => { window.print(); }, 150);
   }
+
 
   if ('serviceWorker' in navigator) {
     window.addEventListener('load', () => {

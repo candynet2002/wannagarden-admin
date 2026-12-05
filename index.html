@@ -418,11 +418,30 @@
         <tfoot id="pItemsFoot"></tfoot>
       </table>
 
-      <!-- หมายเหตุ ย้ายมาอยู่ชิดใต้แถวยอดเงินตัวหนังสือทันที -->
+      <!-- หมายเหตุ -->
       <div style="margin-top: 6px; font-size: 12px; line-height: 1.45;">
         <strong>หมายเหตุ:</strong> <span id="pStayNote"></span>
       </div>
+
+      <!-- กล่องยอดค้างชำระกรอบสีแดง + QR Code ธนาคารกรุงไทย (แสดงเฉพาะใบจองที่มียอดค้าง) -->
+      <div id="pBalanceDueBox" style="display: none; border: 2px solid #dc2626; background-color: #fef2f2; border-radius: 8px; padding: 6px 12px; margin-top: 6px; justify-content: space-between; align-items: center; gap: 10px; -webkit-print-color-adjust: exact; print-color-adjust: exact;">
+        <div style="line-height: 1.4;">
+          <div style="color: #dc2626; font-weight: 700; font-size: 14px;">ยอดค้างชำระ</div>
+          <div id="pBalanceDueAmount" style="color: #dc2626; font-weight: 700; font-size: 18px; margin-top: 1px;">0.00 บาท</div>
+          <div style="color: #991b1b; font-size: 10.5px; margin-top: 2px;">* สแกน QR Code เพื่อชำระยอดคงเหลือ</div>
+        </div>
+        <div style="text-align: center; background: #fff; border: 1.5px solid #00a6e6; border-radius: 6px; overflow: hidden; min-width: 135px; flex-shrink: 0;">
+          <div style="background: #00a6e6; color: #fff; font-size: 10px; font-weight: 700; padding: 2px 6px; -webkit-print-color-adjust: exact; print-color-adjust: exact;">
+            ธนาคารกรุงไทย (KTB)
+          </div>
+          <img src="qr-ktb.png" alt="QR กรุงไทย" style="width: 64px; height: 64px; object-fit: contain; display: block; margin: 3px auto;">
+          <div style="font-size: 9.5px; font-weight: 700; color: #0f172a; padding: 0 4px 3px 4px; white-space: nowrap;">
+            พีรวัตร์ ศิริศรีวัลลภ
+          </div>
+        </div>
+      </div>
     </div>
+
 
     <div class="r-footer">
       <div style="text-align:left;">
@@ -864,7 +883,20 @@
         `;
       }
 
-      const totalRowsTarget = 14;
+      const finalGrandTotal = Math.max(0, sumRooms - discount);
+      const currentBalanceDue = Math.max(0, finalGrandTotal - Number(b.paidAmount || 0));
+      const balanceBox = document.getElementById('pBalanceDueBox');
+
+      // ตรวจสอบว่าต้องแสดงกล่องยอดค้างชำระ + QR กรุงไทยหรือไม่ (แสดงเฉพาะใบจองที่มียอดค้าง > 0)
+      let totalRowsTarget = 14;
+      if (currentPrintDocType === 'booking' && currentBalanceDue > 0) {
+        balanceBox.style.display = 'flex';
+        document.getElementById('pBalanceDueAmount').innerText = `${currentBalanceDue.toLocaleString('th-TH', { minimumFractionDigits: 2 })} บาท`;
+        totalRowsTarget = 10; // ลดช่องว่างตารางลงเล็กน้อยเพื่อให้กล่อง QR พอดีหน้า A5 แนวตั้ง
+      } else {
+        balanceBox.style.display = 'none';
+      }
+
       for (let emptyIdx = rowCount; emptyIdx < totalRowsTarget; emptyIdx++) {
         tbody.innerHTML += `
           <tr>
@@ -878,7 +910,6 @@
         `;
       }
 
-      const finalGrandTotal = Math.max(0, sumRooms - discount);
       document.getElementById('pItemsFoot').innerHTML = `
         <tr>
           <td colspan="4" style="text-align:center;font-weight:700;">${thaiBahtText(finalGrandTotal)}</td>
@@ -890,6 +921,7 @@
       closePrintModal();
       document.body.className = 'print-a5';
       setTimeout(() => { window.print(); }, 150);
+
     } catch (err) {
       alert('เกิดข้อผิดพลาดในการเชื่อมต่อเซิร์ฟเวอร์');
     } finally {

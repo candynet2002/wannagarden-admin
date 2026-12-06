@@ -639,14 +639,21 @@
     document.getElementById('count-all').innerText = bookings.length;
   }
 
+    function toCleanNumber(val) {
+    if (typeof val === 'number') return val;
+    return Number(String(val || 0).replace(/,/g, '').trim()) || 0;
+  }
+
   function getPaymentCategory(b) {
-    const discount = Number(b.discount || 0);
-    const netPrice = Math.max(0, Number(b.totalPrice || 0) - discount);
-    const paid = Number(b.paidAmount || 0);
+    const total = toCleanNumber(b.totalPrice);
+    const discount = toCleanNumber(b.discount);
+    const netPrice = Math.max(0, total - discount);
+    const paid = toCleanNumber(b.paidAmount);
     const balance = Math.max(0, netPrice - paid);
-    if (balance === 0) return 'paid';
+    if (balance <= 0) return 'paid';
     return 'unpaid_or_deposit';
   }
+
 
   function filterBookings(statusType, element) {
     currentFilter = statusType;

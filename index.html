@@ -189,7 +189,7 @@
     <div id="payFilterSection" style="display:none;">
       <div class="pay-filter-bar">
         <button type="button" class="pay-pill active" onclick="filterPayment('all', this)">ทั้งหมด</button>
-        <button type="button" class="pay-pill" onclick="filterPayment('paid', this)">🟢 จ่ายครบแล้ว</button>
+        <button type="button" class="pay-pill" onclick="filterPayment('paid', this)">🟢 ชำระแล้ว</button>
         <button type="button" class="pay-pill" onclick="filterPayment('unpaid', this)">🔴 ค้างชำระ</button>
       </div>
       <div class="pay-summary-banner" id="paySummaryBanner"></div>
@@ -214,6 +214,39 @@
     <div style="display:flex; gap:8px; margin-top:16px;">
       <button type="button" class="btn" style="background:#94a3b8; color:#fff; flex:1;" onclick="closeAddPayModal()">ยกเลิก</button>
       <button type="button" class="btn btn-confirm" id="addPaySubmitBtn" style="flex:2;" onclick="submitAddPayModal()">💾 บันทึกยอดรับชำระ</button>
+    </div>
+  </div>
+</div>
+<!-- ป๊อปอัป: เพิ่มห้องพัก / ที่นอนเสริม เข้าไปในใบจองเดิม -->
+<div id="addExtraModal" class="modal-overlay">
+  <div class="modal-box" style="max-width:460px;">
+    <h3 style="margin:0 0 6px 0; color:#7c3aed;">➕ เพิ่มห้องพัก / ที่นอนเสริม</h3>
+    <div id="extraCustInfo" style="font-size:13px; color:#475569; margin-bottom:8px;"></div>
+
+    <label>1. เลือกห้องพักเพิ่ม (ถ้ามี - คิดตามจำนวนคืนเดิม):</label>
+    <div id="extraRoomsGrid" style="display:grid; grid-template-columns:repeat(4, 1fr); gap:6px; margin-top:4px;"></div>
+
+    <div id="extraRoomPriceBox" style="display:none; margin-top:8px;">
+      <label style="margin-top:0; color:#1e3a8a;">ราคาต่อคืนของห้องที่เพิ่ม (แก้ไขได้):</label>
+      <div id="extraRoomPriceList"></div>
+    </div>
+
+    <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:6px;">
+      <div>
+        <label>2. จำนวนที่นอนเสริม (ชุด):</label>
+        <input type="number" id="extraBedQty" value="0" min="0" oninput="recalcExtraTotal()">
+      </div>
+      <div>
+        <label>ราคาที่นอนเสริม/ชุด/คืน (บ.):</label>
+        <input type="number" id="extraBedPrice" value="150" min="0" oninput="recalcExtraTotal()">
+      </div>
+    </div>
+
+    <div class="calc-summary" id="extraSummaryBox" style="margin-top:10px;"></div>
+
+    <div style="display:flex; gap:8px; margin-top:14px;">
+      <button type="button" class="btn" style="background:#94a3b8; color:#fff; flex:1;" onclick="closeAddExtraModal()">ยกเลิก</button>
+      <button type="button" class="btn btn-confirm" id="extraSubmitBtn" style="flex:2;" onclick="submitAddExtraModal()">💾 บันทึกรายการเพิ่ม</button>
     </div>
   </div>
 </div>
@@ -611,8 +644,7 @@
     const paid = Number(b.paidAmount || 0);
     const balance = Math.max(0, netPrice - paid);
     if (balance === 0) return 'paid';
-    if (paid > 0) return 'deposit';
-    return 'unpaid';
+    return 'unpaid_or_deposit';
   }
 
   function filterBookings(statusType, element) {
@@ -621,12 +653,7 @@
     if (element) element.classList.add('active');
 
     const paySection = document.getElementById('payFilterSection');
-    if (statusType === 'cancelled') {
-      paySection.style.display = 'none';
-    } else {
-      paySection.style.display = 'block';
-    }
-
+    paySection.style.display = statusType === 'cancelled' ? 'none' : 'block';
     applyCombinedFilters();
   }
 
@@ -649,7 +676,6 @@
       list = list.filter(b => getPaymentCategory(b) === currentPayFilter);
     }
 
-    // สรุปยอดเงินในแท็บปัจจุบัน
     let totalPaid = 0;
     let totalBalance = 0;
     list.forEach(b => {
@@ -665,10 +691,9 @@
     if (banner) {
       banner.innerHTML = `
         <span>พบ <strong>${list.length}</strong> รายการ</span>
-        <span>รับแล้ว: <strong style="color:#16a34a;">${totalPaid.toLocaleString()} บ.</strong> | ค้างรับ: <strong style="color:#ef4444;">${totalBalance.toLocaleString()} บ.</strong></span>
+        <span>รับแล้ว: <strong style="color:#16a34a;">${totalPaid.toLocaleString()} บ.</strong> | ค้างชำระรวม: <strong style="color:#ef4444;">${totalBalance.toLocaleString()} บ.</strong></span>
       `;
     }
-
     renderBookingList(list);
   }
 
@@ -694,13 +719,12 @@
 
       let payBadgeHtml = '';
       if (b.status !== 'cancelled') {
-        const payCat = getPaymentCategory(b);
-        if (payCat === 'paid') {
+        if (balance === 0) {
           payBadgeHtml = `<span class="pay-badge paid">🟢 ชำระครบแล้ว</span>`;
-        } else if (payCat === 'deposit') {
-          payBadgeHtml = `<span class="pay-badge deposit">🟠 มัดจำแล้ว (ค้าง ${balance.toLocaleString()} บ.)</span>`;
+        } else if (paid > 0) {
+          payBadgeHtml = `<span class="pay-badge deposit">🔴 ค้างชำระ ${balance.toLocaleString()} บ. (มัดจำแล้ว ${paid.toLocaleString()} บ.)</span>`;
         } else {
-          payBadgeHtml = `<span class="pay-badge unpaid">🔴 ยังไม่ชำระ (ค้าง ${balance.toLocaleString()} บ.)</span>`;
+          payBadgeHtml = `<span class="pay-badge unpaid">🔴 ค้างชำระเต็มจำนวน ${balance.toLocaleString()} บ.</span>`;
         }
       }
 
@@ -708,10 +732,14 @@
         ? `<button class="btn" style="background:#f59e0b; color:#fff;" onclick="openAddPayModal(${idx})">💰 รับชำระเพิ่ม</button>`
         : '';
 
+      const addExtraBtn = (b.status !== 'cancelled')
+        ? `<button class="btn" style="background:#7c3aed; color:#fff;" onclick="openAddExtraModal(${idx})">➕ เพิ่มห้อง/ที่นอนเสริม</button>`
+        : '';
+
       listDiv.innerHTML += `
         <div class="booking-item ${b.status}">
           <div style="display:flex;justify-content:space-between;align-items:center;">
-            <strong>รหัส: ${b.baseId} ${b.billNo ? `<span style="color:#1e3a8a;">(บิล: ${b.billNo})</span>` : ''} | ห้อง: ${b.rooms.join(', ')}</strong>
+            <strong>รหัส: ${b.baseId} ${b.billNo ? `<span style="color:#1e3a8a;">(บิล: ${b.billNo})</span>` : ''} | รายการ: ${b.rooms.join(', ')}</strong>
             <span class="badge ${b.status}">${statusText}</span>
           </div>
           <div>${payBadgeHtml}</div>
@@ -724,6 +752,7 @@
           <div>
             ${slipBtn}
             ${addPayBtn}
+            ${addExtraBtn}
             ${b.status !== 'confirmed' ? `<button class="btn btn-confirm" onclick="openApproveModal(${idx})">✅ อนุมัติ</button>` : ''}
             ${b.status !== 'cancelled' ? `<button class="btn btn-cancel" onclick="cancelBooking(${idx})">❌ ยกเลิก</button>` : ''}
             <button class="btn btn-booking-print" onclick="openPrintModal(${idx}, 'booking')">📄 ใบจอง</button>
@@ -733,6 +762,7 @@
       `;
     });
   }
+
 
   let addPayBookingIdx = null;
   function openAddPayModal(idx) {
@@ -887,12 +917,14 @@
     return `${dateObj.getDate()} ${shortMonths[dateObj.getMonth()]} ${dateObj.getFullYear() + 543}`;
   }
 
-  function getRoomPrice(roomName) {
+    function getRoomPrice(roomName) {
     const room = roomName.trim().toUpperCase();
+    if (room.includes('ที่นอนเสริม')) return 0;
     if (room === 'VIP') return 1000;
     if (['D1', 'D2', 'D3', 'D4', 'D5'].includes(room)) return 450;
     return 550;
   }
+
 
   // ฟังก์ชันช่วยแยกส่วนลดรายห้อง กับ ส่วนลดเหมาทั้งบิล ออกจาก discountNote
   function parseRoomAndLumpDiscount(b) {
@@ -1684,6 +1716,170 @@
 
       closeAdminBookModal();
       alert(`✅ บันทึกและยืนยันการจองสำเร็จ! (รหัสจอง: ${bookResult.bookingId})`);
+      loadBookings();
+    } catch (e) {
+      alert('เกิดข้อผิดพลาดในการเชื่อมต่อเซิร์ฟเวอร์');
+    } finally {
+      btn.innerText = oldText;
+      btn.disabled = false;
+    }
+  }
+  // =========================================================
+  // ระบบเพิ่มห้องพัก / ที่นอนเสริม เข้าไปในใบจองเดิม
+  // =========================================================
+  let extraTargetIdx = null;
+  let extraAvailRooms = [];
+  let extraSelectedRoomIds = [];
+
+  async function openAddExtraModal(idx) {
+    extraTargetIdx = idx;
+    const b = allBookings[idx];
+    extraSelectedRoomIds = [];
+
+    document.getElementById('extraCustInfo').innerHTML = `รหัส <strong>${b.baseId}</strong> | คุณ <strong>${b.customerName}</strong> (${b.checkIn} ถึง ${b.checkOut} = <strong>${b.nights} คืน</strong>)`;
+    document.getElementById('extraBedQty').value = 0;
+    document.getElementById('extraBedPrice').value = 150;
+    document.getElementById('extraRoomPriceBox').style.display = 'none';
+    document.getElementById('extraRoomsGrid').innerHTML = `<div style="grid-column:span 4; text-align:center; font-size:12px; color:#64748b; padding:8px;">⏳ กำลังเช็กห้องว่าง...</div>`;
+    recalcExtraTotal();
+    document.getElementById('addExtraModal').style.display = 'flex';
+
+    try {
+      const res = await fetch(`${API_BASE_URL}/api/rooms?checkIn=${b.checkIn}&checkOut=${b.checkOut}`);
+      extraAvailRooms = await res.json();
+      const grid = document.getElementById('extraRoomsGrid');
+      grid.innerHTML = '';
+
+      extraAvailRooms.forEach(r => {
+        if (r.isAvailable) {
+          grid.innerHTML += `
+            <button type="button" id="exRoomBtn_${r.roomId}" onclick="toggleExtraRoom('${r.roomId}')" 
+              style="padding:6px 4px; border:1.5px solid #cbd5e1; border-radius:6px; background:#fff; font-size:12px; font-weight:600; cursor:pointer;">
+              ${r.roomId}<br><span style="font-size:10px; font-weight:400; color:#64748b;">${r.price}บ.</span>
+            </button>
+          `;
+        } else {
+          grid.innerHTML += `
+            <button type="button" disabled 
+              style="padding:6px 4px; border:1px solid #e2e8f0; border-radius:6px; background:#f1f5f9; color:#94a3b8; font-size:12px; cursor:not-allowed;">
+              ${r.roomId}<br><span style="font-size:10px;">ไม่ว่าง</span>
+            </button>
+          `;
+        }
+      });
+    } catch (e) {
+      document.getElementById('extraRoomsGrid').innerHTML = `<div style="grid-column:span 4; color:#ef4444; font-size:12px;">โหลดข้อมูลห้องไม่สำเร็จ</div>`;
+    }
+  }
+
+  function closeAddExtraModal() { document.getElementById('addExtraModal').style.display = 'none'; }
+
+  function toggleExtraRoom(roomId) {
+    const idx = extraSelectedRoomIds.indexOf(roomId);
+    const btn = document.getElementById(`exRoomBtn_${roomId}`);
+    if (idx > -1) {
+      extraSelectedRoomIds.splice(idx, 1);
+      btn.style.background = '#fff';
+      btn.style.borderColor = '#cbd5e1';
+      btn.style.color = '#1e293b';
+    } else {
+      extraSelectedRoomIds.push(roomId);
+      btn.style.background = '#f3e8ff';
+      btn.style.borderColor = '#7c3aed';
+      btn.style.color = '#6d28d9';
+    }
+    renderExtraRoomPrices();
+  }
+
+  function renderExtraRoomPrices() {
+    const box = document.getElementById('extraRoomPriceBox');
+    const list = document.getElementById('extraRoomPriceList');
+    if (extraSelectedRoomIds.length === 0) {
+      box.style.display = 'none';
+      recalcExtraTotal();
+      return;
+    }
+    box.style.display = 'block';
+    list.innerHTML = '';
+    extraSelectedRoomIds.forEach(rId => {
+      const rObj = extraAvailRooms.find(r => r.roomId === rId);
+      const stdP = rObj ? Number(rObj.price) : 550;
+      list.innerHTML += `
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-top:4px; font-size:13px;">
+          <span>ห้อง <strong>${rId}</strong> (บ./คืน):</span>
+          <input type="number" class="ex-room-price-inp" data-room="${rId}" data-std="${stdP}" value="${stdP}" min="0" oninput="recalcExtraTotal()" style="width:100px; text-align:right; font-weight:700;">
+        </div>
+      `;
+    });
+    recalcExtraTotal();
+  }
+
+  function recalcExtraTotal() {
+    if (extraTargetIdx === null) return;
+    const b = allBookings[extraTargetIdx];
+    const nights = Number(b.nights || 1);
+
+    let addRoomsTotal = 0;
+    document.querySelectorAll('.ex-room-price-inp').forEach(inp => {
+      addRoomsTotal += Number(inp.value || 0) * nights;
+    });
+
+    const bedQty = Number(document.getElementById('extraBedQty').value || 0);
+    const bedPrice = Number(document.getElementById('extraBedPrice').value || 0);
+    const addBedTotal = bedQty * bedPrice * nights;
+
+    const totalAdded = addRoomsTotal + addBedTotal;
+    document.getElementById('extraSummaryBox').innerHTML = `
+      ยอดค่าห้องที่เพิ่ม: <strong>${addRoomsTotal.toLocaleString()}</strong> บ.<br>
+      ยอดค่าที่นอนเสริม (${bedQty} ชุด x ${nights} คืน): <strong>${addBedTotal.toLocaleString()}</strong> บ.<br>
+      รวมยอดบวกเพิ่มในบิลนี้: <strong style="color:#7c3aed; font-size:15px;">+${totalAdded.toLocaleString()}</strong> บ.
+    `;
+  }
+
+  async function submitAddExtraModal() {
+    const b = allBookings[extraTargetIdx];
+    const nights = Number(b.nights || 1);
+    const extraRooms = [];
+    let extraDiscount = 0;
+
+    document.querySelectorAll('.ex-room-price-inp').forEach(inp => {
+      const rId = inp.dataset.room;
+      const stdP = Number(inp.dataset.std || 0);
+      const newP = Number(inp.value || 0);
+      extraRooms.push({ roomId: rId, unitPrice: newP });
+      if (newP < stdP) extraDiscount += (stdP - newP) * nights;
+    });
+
+    const bedQty = Number(document.getElementById('extraBedQty').value || 0);
+    const bedPrice = Number(document.getElementById('extraBedPrice').value || 0);
+
+    if (extraRooms.length === 0 && bedQty <= 0) {
+      return alert('กรุณาเลือกห้องพักเพิ่ม หรือระบุจำนวนที่นอนเสริมอย่างน้อย 1 รายการ');
+    }
+
+    const btn = document.getElementById('extraSubmitBtn');
+    const oldText = btn.innerText;
+    btn.innerText = '⏳ กำลังบันทึก...';
+    btn.disabled = true;
+
+    try {
+      const res = await fetch(`${API_BASE_URL}/api/admin/add-extras`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          pin: currentPin,
+          baseId: b.baseId,
+          extraRooms,
+          extraBedQty: bedQty,
+          extraBedPricePerNight: bedPrice,
+          extraDiscount
+        })
+      });
+      const result = await res.json();
+      if (!result.success) return alert(result.message || 'ไม่สามารถเพิ่มรายการได้');
+
+      closeAddExtraModal();
+      alert('✅ เพิ่มรายการเข้าใบจองเรียบร้อยแล้ว!');
       loadBookings();
     } catch (e) {
       alert('เกิดข้อผิดพลาดในการเชื่อมต่อเซิร์ฟเวอร์');

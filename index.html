@@ -218,8 +218,10 @@
     </div>
   </div>
 </div>
+    
 <!-- ป๊อปอัป: เพิ่มห้องพัก / ที่นอนเสริม เข้าไปในใบจองเดิม -->
 <div id="addExtraModal" class="modal-overlay">
+  
   <div class="modal-box" style="max-width:460px;">
     <h3 style="margin:0 0 6px 0; color:#7c3aed;">➕ เพิ่มห้องพัก / ที่นอนเสริม</h3>
     <div id="extraCustInfo" style="font-size:13px; color:#475569; margin-bottom:8px;"></div>
@@ -583,6 +585,20 @@
     <div>ผู้จัดทำรายงาน: __________________________</div>
   </div>
 </div>
+    
+    <!-- ป๊อปอัป: แก้ไข / ลบรายการย่อยในใบจองเดิม -->
+    
+<div id="manageItemsModal" class="modal-overlay">
+  <div class="modal-box" style="max-width:460px;">
+    <h3 style="margin:0 0 6px 0; color:#0f766e;">✏️ แก้ไข / ลบรายการในใบจอง</h3>
+    <div id="manageItemsCustInfo" style="font-size:13px; color:#475569; margin-bottom:10px;"></div>
+    <div id="manageItemsList" style="display:flex; flex-direction:column; gap:8px; max-height:320px; overflow-y:auto;"></div>
+    <div style="margin-top:14px;">
+      <button type="button" class="btn" style="background:#64748b; color:#fff; width:100%;" onclick="closeManageItemsModal()">ปิดหน้าต่าง</button>
+    </div>
+  </div>
+</div>
+
 <script>
   const SUB_DOMAIN = 'wannagarden-booking';
   const API_BASE_URL = 'https://' + SUB_DOMAIN + '.onrender.com';
@@ -744,6 +760,10 @@
         ? `<button class="btn" style="background:#7c3aed; color:#fff;" onclick="openAddExtraModal(${idx})">➕ เพิ่มห้อง/ที่นอนเสริม</button>`
         : '';
 
+      const manageItemsBtn = (b.status !== 'cancelled')
+        ? `<button class="btn" style="background:#0f766e; color:#fff;" onclick="openManageItemsModal(${idx})">✏️ แก้ไข/ลบรายการ</button>`
+        : '';
+
       listDiv.innerHTML += `
         <div class="booking-item ${b.status}">
           <div style="display:flex;justify-content:space-between;align-items:center;">
@@ -761,6 +781,7 @@
             ${slipBtn}
             ${addPayBtn}
             ${addExtraBtn}
+            ${manageItemsBtn}
             ${b.status !== 'confirmed' ? `<button class="btn btn-confirm" onclick="openApproveModal(${idx})">✅ อนุมัติ</button>` : ''}
             ${b.status !== 'cancelled' ? `<button class="btn btn-cancel" onclick="cancelBooking(${idx})">❌ ยกเลิก</button>` : ''}
             <button class="btn btn-booking-print" onclick="openPrintModal(${idx}, 'booking')">📄 ใบจอง</button>
@@ -1894,6 +1915,86 @@
     } finally {
       btn.innerText = oldText;
       btn.disabled = false;
+    }
+  }
+  let manageTargetIdx = null;
+  function openManageItemsModal(idx) {
+    manageTargetIdx = idx;
+    const b = allBookings[idx];
+    document.getElementById('manageItemsCustInfo').innerHTML = `รหัส <strong>${b.baseId}</strong> | คุณ <strong>${b.customerName}</strong> (${b.nights} คืน)`;
+    
+    const listDiv = document.getElementById('manageItemsList');
+    listDiv.innerHTML = '';
+
+    b.rooms.forEach((itemName, i) => {
+      const rowNum = b.rowNumbers[i];
+      const canDelete = b.rooms.length > 1;
+      listDiv.innerHTML += `
+        <div style="border:1px solid #cbd5e1; border-radius:8px; padding:10px; background:#f8fafc;">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+            <strong style="font-size:13.5px; color:#1e293b;">${i + 1}. ${itemName}</strong>
+            ${canDelete ? `<button type="button" onclick="deleteSubItem(${rowNum}, '${itemName}')" style="background:#ef4444; color:#fff; border:none; border-radius:6px; padding:4px 8px; font-size:11.5px; cursor:pointer;">🗑️ ลบรายการนี้</button>` : `<span style="font-size:11px; color:#64748b;">(รายการหลัก)</span>`}
+          </div>
+          <div style="display:flex; gap:6px; align-items:center; font-size:12px;">
+            <input type="text" id="editItemLabel_${rowNum}" value="${itemName}" style="flex:2; padding:5px; font-size:12px;">
+            <button type="button" onclick="saveEditSubItem(${rowNum})" style="background:#0284c7; color:#fff; border:none; border-radius:6px; padding:5px 10px; font-size:12px; cursor:pointer; white-space:nowrap;">💾 บันทึกชื่อ</button>
+          </div>
+        </div>
+      `;
+    });
+
+    document.getElementById('manageItemsModal').style.display = 'flex';
+  }
+
+  function closeManageItemsModal() { document.getElementById('manageItemsModal').style.display = 'none'; }
+
+  async function deleteSubItem(rowNum, itemName) {
+    if (!confirm(`ยืนยันการลบรายการ "${itemName}" ออกจากใบจองนี้ใช่หรือไม่?`)) return;
+    const b = allBookings[manageTargetIdx];
+    try {
+      const res = await fetch(`${API_BASE_URL}/api/admin/manage-item`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          pin: currentPin,
+          baseId: b.baseId,
+          targetRow: rowNum,
+          mode: 'delete'
+        })
+      });
+      const result = await res.json();
+      if (!result.success) return alert(result.message || 'ลบรายการไม่สำเร็จ');
+      closeManageItemsModal();
+      alert('✅ ลบรายการเรียบร้อยแล้ว!');
+      loadBookings();
+    } catch (e) {
+      alert('เกิดข้อผิดพลาดในการเชื่อมต่อเซิร์ฟเวอร์');
+    }
+  }
+
+  async function saveEditSubItem(rowNum) {
+    const b = allBookings[manageTargetIdx];
+    const newLabel = document.getElementById(`editItemLabel_${rowNum}`).value.trim();
+    if (!newLabel) return alert('กรุณาระบุชื่อรายการ');
+    try {
+      const res = await fetch(`${API_BASE_URL}/api/admin/manage-item`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          pin: currentPin,
+          baseId: b.baseId,
+          targetRow: rowNum,
+          mode: 'edit',
+          newLabel: newLabel
+        })
+      });
+      const result = await res.json();
+      if (!result.success) return alert(result.message || 'แก้ไขไม่สำเร็จ');
+      closeManageItemsModal();
+      alert('✅ บันทึกการแก้ไขเรียบร้อยแล้ว!');
+      loadBookings();
+    } catch (e) {
+      alert('เกิดข้อผิดพลาดในการเชื่อมต่อเซิร์ฟเวอร์');
     }
   }
 

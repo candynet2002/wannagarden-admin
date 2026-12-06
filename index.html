@@ -588,16 +588,27 @@
     
     <!-- ป๊อปอัป: แก้ไข / ลบรายการย่อยในใบจองเดิม -->
     
+<!-- ป๊อปอัป: แก้ไขราคา / ส่วนลด / ลบรายการย่อยในใบจองเดิม -->
 <div id="manageItemsModal" class="modal-overlay">
-  <div class="modal-box" style="max-width:460px;">
-    <h3 style="margin:0 0 6px 0; color:#0f766e;">✏️ แก้ไข / ลบรายการในใบจอง</h3>
+  <div class="modal-box" style="max-width:480px;">
+    <h3 style="margin:0 0 6px 0; color:#0f766e;">✏️ แก้ไขรายการ / ปรับราคา & ส่วนลด</h3>
     <div id="manageItemsCustInfo" style="font-size:13px; color:#475569; margin-bottom:10px;"></div>
-    <div id="manageItemsList" style="display:flex; flex-direction:column; gap:8px; max-height:320px; overflow-y:auto;"></div>
-    <div style="margin-top:14px;">
-      <button type="button" class="btn" style="background:#64748b; color:#fff; width:100%;" onclick="closeManageItemsModal()">ปิดหน้าต่าง</button>
+    <div id="manageItemsList" style="display:flex; flex-direction:column; gap:8px; max-height:260px; overflow-y:auto;"></div>
+
+    <div style="margin-top:10px; padding-top:8px; border-top:1px dashed #cbd5e1;">
+      <label style="margin-top:0; color:#d97706;">ส่วนลดเหมาทั้งบิลเพิ่มเติม (บาท):</label>
+      <input type="number" id="manageLumpDiscount" value="0" min="0" oninput="recalcManageItemsSummary()">
+    </div>
+
+    <div class="calc-summary" id="manageItemsSummary" style="margin-top:10px;"></div>
+
+    <div style="display:flex; gap:8px; margin-top:14px;">
+      <button type="button" class="btn" style="background:#64748b; color:#fff; flex:1;" onclick="closeManageItemsModal()">ยกเลิก</button>
+      <button type="button" class="btn btn-confirm" id="manageSaveAllBtn" style="flex:2;" onclick="saveAllManageItems()">💾 บันทึกการแก้ไขทั้งหมด</button>
     </div>
   </div>
 </div>
+
 
 <script>
   const SUB_DOMAIN = 'wannagarden-booking';

@@ -1932,32 +1932,102 @@
   function openManageItemsModal(idx) {
     manageTargetIdx = idx;
     const b = allBookings[idx];
-    document.getElementById('manageItemsCustInfo').innerHTML = `รหัส <strong>${b.baseId}</strong> | คุณ <strong>${b.customerName}</strong> (${b.nights} คืน)`;
-    
+    const nights = Number(b.nights || 1);
+    document.getElementById('manageItemsCustInfo').innerHTML = `รหัส <strong>${b.baseId}</strong> | คุณ <strong>${b.customerName}</strong> (${nights} คืน)`;
+
+    // แยกส่วนลดรายห้องเดิมกับส่วนลดเหมารวมเดิม
+    const noteText = String(b.discountNote || '');
+    const roomOverrides = {};
+    let oldLumpSum = 0;
+
+    if (noteText) {
+      noteText.split(',').forEach(part => {
+        const p = part.trim();
+        const mRoom = p.match(/^(.+?)\s*ปรับเป็น\s*(\d+(?:\.\d+)?)\s*บ\.\/คืน$/);
+        if (mRoom) roomOverrides[mRoom[1].trim().toUpperCase()] = Number(mRoom[2]);
+        const mLump = p.match(/ลดเหมารวม\s*(\d+(?:\.\d+)?)/);
+        if (mLump) oldLumpSum = Number(mLump[1]);
+      });
+    }
+
+    const totalDisc = Number(b.discount || 0);
+    let knownRoomDisc = 0;
+    let stdRoomsSum = 0;
+    b.rooms.forEach(r => {
+      if (!r.includes('ที่นอนเสริม')) {
+        const stdP = getRoomPrice(r);
+        stdRoomsSum += stdP * nights;
+        if (roomOverrides[r.trim().toUpperCase()] !== undefined) {
+          knownRoomDisc += Math.max(0, (stdP - roomOverrides[r.trim().toUpperCase()]) * nights);
+        }
+      }
+    });
+    if (oldLumpSum === 0 && totalDisc > knownRoomDisc) {
+      oldLumpSum = totalDisc - knownRoomDisc;
+    }
+    document.getElementById('manageLumpDiscount').value = oldLumpSum;
+
     const listDiv = document.getElementById('manageItemsList');
     listDiv.innerHTML = '';
+
+    // คำนวณราคาต่อคืนปัจจุบันของที่นอนเสริม (ถ้ามี)
+    const extraBedTotal = Math.max(0, Number(b.totalPrice || 0) - stdRoomsSum);
+    const bedCount = b.rooms.filter(r => r.includes('ที่นอนเสริม')).length;
+    const defaultBedPerNight = bedCount > 0 ? Math.round(extraBedTotal / (bedCount * nights)) : 150;
 
     b.rooms.forEach((itemName, i) => {
       const rowNum = b.rowNumbers[i];
       const canDelete = b.rooms.length > 1;
+      const isBed = itemName.includes('ที่นอนเสริม');
+      const stdPrice = isBed ? defaultBedPerNight : getRoomPrice(itemName);
+      const currentUnitPrice = (!isBed && roomOverrides[itemName.trim().toUpperCase()] !== undefined)
+        ? roomOverrides[itemName.trim().toUpperCase()]
+        : stdPrice;
+
       listDiv.innerHTML += `
-        <div style="border:1px solid #cbd5e1; border-radius:8px; padding:10px; background:#f8fafc;">
+        <div class="manage-item-row" data-row="${rowNum}" data-isbed="${isBed ? '1' : '0'}" data-std="${stdPrice}" style="border:1px solid #cbd5e1; border-radius:8px; padding:10px; background:#f8fafc;">
           <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
             <strong style="font-size:13.5px; color:#1e293b;">${i + 1}. ${itemName}</strong>
             ${canDelete ? `<button type="button" onclick="deleteSubItem(${rowNum}, '${itemName}')" style="background:#ef4444; color:#fff; border:none; border-radius:6px; padding:4px 8px; font-size:11.5px; cursor:pointer;">🗑️ ลบรายการนี้</button>` : `<span style="font-size:11px; color:#64748b;">(รายการหลัก)</span>`}
           </div>
           <div style="display:flex; gap:6px; align-items:center; font-size:12px;">
-            <input type="text" id="editItemLabel_${rowNum}" value="${itemName}" style="flex:2; padding:5px; font-size:12px;">
-            <button type="button" onclick="saveEditSubItem(${rowNum})" style="background:#0284c7; color:#fff; border:none; border-radius:6px; padding:5px 10px; font-size:12px; cursor:pointer; white-space:nowrap;">💾 บันทึกชื่อ</button>
+            <input type="text" class="m-item-label" value="${itemName}" style="flex:2; padding:5px; font-size:12px;">
+            <span style="white-space:nowrap;">ราคา/คืน:</span>
+            <input type="number" class="m-item-price" value="${currentUnitPrice}" min="0" oninput="recalcManageItemsSummary()" style="width:85px; padding:5px; text-align:right; font-weight:700; font-size:12.5px;">
           </div>
         </div>
       `;
     });
 
+    recalcManageItemsSummary();
     document.getElementById('manageItemsModal').style.display = 'flex';
   }
 
   function closeManageItemsModal() { document.getElementById('manageItemsModal').style.display = 'none'; }
+
+  function recalcManageItemsSummary() {
+    if (manageTargetIdx === null) return;
+    const b = allBookings[manageTargetIdx];
+    const nights = Number(b.nights || 1);
+    const paid = Number(b.paidAmount || 0);
+
+    let itemsNetSum = 0;
+    document.querySelectorAll('.manage-item-row').forEach(row => {
+      const unitP = Number(row.querySelector('.m-item-price').value || 0);
+      itemsNetSum += unitP * nights;
+    });
+
+    const lumpDisc = Number(document.getElementById('manageLumpDiscount').value || 0);
+    const finalNet = Math.max(0, itemsNetSum - lumpDisc);
+    const newBal = Math.max(0, finalNet - paid);
+
+    document.getElementById('manageItemsSummary').innerHTML = `
+      รวมค่าห้องและบริการหลังปรับราคา: <strong>${itemsNetSum.toLocaleString()}</strong> บ.<br>
+      หักส่วนลดเหมาทั้งบิล: <strong style="color:#d97706;">-${lumpDisc.toLocaleString()}</strong> บ.<br>
+      ยอดสุทธิใหม่: <strong style="color:#15803d; font-size:14.5px;">${finalNet.toLocaleString()}</strong> บ. | รับแล้ว: <strong style="color:#2563eb;">${paid.toLocaleString()}</strong> บ.<br>
+      ยอดค้างชำระใหม่: <strong style="color:#ef4444; font-size:14.5px;">${newBal.toLocaleString()}</strong> บ.
+    `;
+  }
 
   async function deleteSubItem(rowNum, itemName) {
     if (!confirm(`ยืนยันการลบรายการ "${itemName}" ออกจากใบจองนี้ใช่หรือไม่?`)) return;
@@ -1983,10 +2053,42 @@
     }
   }
 
-  async function saveEditSubItem(rowNum) {
+  async function saveAllManageItems() {
     const b = allBookings[manageTargetIdx];
-    const newLabel = document.getElementById(`editItemLabel_${rowNum}`).value.trim();
-    if (!newLabel) return alert('กรุณาระบุชื่อรายการ');
+    const nights = Number(b.nights || 1);
+    const itemsPayload = [];
+    let roomDiffDiscount = 0;
+    let noteParts = [];
+
+    document.querySelectorAll('.manage-item-row').forEach(row => {
+      const rowNum = Number(row.dataset.row);
+      const isBed = row.dataset.isbed === '1';
+      const stdPrice = Number(row.dataset.std || 0);
+      const label = row.querySelector('.m-item-label').value.trim();
+      const newUnitP = Number(row.querySelector('.m-item-price').value || 0);
+
+      if (isBed) {
+        itemsPayload.push({ rowNum, label, rowTotal: newUnitP * nights });
+      } else {
+        itemsPayload.push({ rowNum, label, rowTotal: stdPrice * nights });
+        if (newUnitP !== stdPrice) {
+          roomDiffDiscount += Math.max(0, (stdPrice - newUnitP) * nights);
+          noteParts.push(`${label} ปรับเป็น ${newUnitP} บ./คืน`);
+        }
+      }
+    });
+
+    const lumpDisc = Number(document.getElementById('manageLumpDiscount').value || 0);
+    if (lumpDisc > 0) noteParts.push(`ลดเหมารวม ${lumpDisc} บ.`);
+
+    const totalDiscount = roomDiffDiscount + lumpDisc;
+    const discountNote = noteParts.join(', ');
+
+    const btn = document.getElementById('manageSaveAllBtn');
+    const oldText = btn.innerText;
+    btn.innerText = '⏳ กำลังบันทึก...';
+    btn.disabled = true;
+
     try {
       const res = await fetch(`${API_BASE_URL}/api/admin/manage-item`, {
         method: 'POST',
@@ -1994,21 +2096,25 @@
         body: JSON.stringify({
           pin: currentPin,
           baseId: b.baseId,
-          targetRow: rowNum,
-          mode: 'edit',
-          newLabel: newLabel
+          mode: 'save_all',
+          newLabel: JSON.stringify(itemsPayload),
+          newDiscount: totalDiscount,
+          newDiscountNote: discountNote
         })
       });
       const result = await res.json();
-      if (!result.success) return alert(result.message || 'แก้ไขไม่สำเร็จ');
+      if (!result.success) return alert(result.message || 'บันทึกไม่สำเร็จ');
+
       closeManageItemsModal();
-      alert('✅ บันทึกการแก้ไขเรียบร้อยแล้ว!');
+      alert('✅ บันทึกการปรับราคาและส่วนลดเรียบร้อยแล้ว!');
       loadBookings();
     } catch (e) {
       alert('เกิดข้อผิดพลาดในการเชื่อมต่อเซิร์ฟเวอร์');
+    } finally {
+      btn.innerText = oldText;
+      btn.disabled = false;
     }
   }
-
 
   if ('serviceWorker' in navigator) {
     window.addEventListener('load', () => {

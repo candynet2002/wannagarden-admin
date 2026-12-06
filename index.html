@@ -1209,6 +1209,41 @@
   let abAvailableRoomsData = [];
   let abSelectedRoomIds = [];
 
+  function previewAdminSlip(input) {
+    const box = document.getElementById('abSlipPreviewBox');
+    const img = document.getElementById('abSlipPreviewImg');
+    if (input.files && input.files[0]) {
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        img.src = e.target.result;
+        box.style.display = 'block';
+      };
+      reader.readAsDataURL(input.files[0]);
+    } else {
+      box.style.display = 'none';
+      img.src = '';
+    }
+  }
+
+  function clearAdminSlip() {
+    document.getElementById('abSlipFile').value = '';
+    document.getElementById('abSlipPreviewBox').style.display = 'none';
+    document.getElementById('abSlipPreviewImg').src = '';
+  }
+
+  function adminFileToBase64(file) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.readAsDataURL(file);
+      reader.onload = () => {
+        const result = reader.result;
+        const base64Data = result.includes(',') ? result.split(',')[1] : result;
+        resolve(base64Data);
+      };
+      reader.onerror = error => reject(error);
+    });
+  }
+
   function openAdminBookModal() {
     const today = new Date();
     const tomorrow = new Date(today);
@@ -1223,6 +1258,7 @@
     document.getElementById('abLumpSumDiscount').value = 0;
     document.getElementById('abPayMode').value = 'no_deposit';
     document.getElementById('abPaidAmount').value = 0;
+    clearAdminSlip();
     document.getElementById('abSelectedPriceSection').style.display = 'none';
     document.getElementById('abSummaryBox').style.display = 'none';
     abSelectedRoomIds = [];
@@ -1234,7 +1270,6 @@
   function closeAdminBookModal() {
     document.getElementById('adminBookModal').style.display = 'none';
   }
-
   async function fetchRoomsForAdminBook() {
     const checkIn = document.getElementById('abCheckIn').value;
     const checkOut = document.getElementById('abCheckOut').value;
@@ -1316,7 +1351,6 @@
     const checkOut = document.getElementById('abCheckOut').value;
     const nights = Math.max(1, Math.round((new Date(checkOut) - new Date(checkIn)) / (1000 * 60 * 60 * 24)));
 
-    // เก็บราคาที่แอดมินอาจพิมพ์แก้ไว้ก่อนหน้า (ถ้ามี)
     const oldPrices = {};
     document.querySelectorAll('#abPriceTableBody .ab-room-price-input').forEach(inp => {
       oldPrices[inp.dataset.room] = inp.value;
@@ -1344,6 +1378,7 @@
 
     recalcAdminBookTotals();
   }
+
   function recalcAdminBookTotals() {
     const inputs = document.querySelectorAll('#abPriceTableBody .ab-room-price-input');
     let sumRooms = 0;
@@ -1379,7 +1414,6 @@
       ชำระแล้ว: <strong style="color:#2563eb;">${paidNow.toLocaleString()}</strong> บ. | ค้างชำระหน้างาน: <strong style="color:#ef4444;">${balance.toLocaleString()}</strong> บ.
     `;
   }
-
   async function submitAdminBook() {
     if (abSelectedRoomIds.length === 0) return alert('กรุณาเลือกห้องพักอย่างน้อย 1 ห้อง');
     const customerName = document.getElementById('abCustName').value.trim();
@@ -1391,7 +1425,6 @@
     const address = document.getElementById('abCustAddress').value.trim() || '-';
     const taxId = document.getElementById('abCustTaxId').value.trim() || '';
 
-    // คำนวณส่วนต่างกรณีแอดมินแก้ราคาต่อห้อง + ส่วนลดเหมารวมทั้งบิล
     const inputs = document.querySelectorAll('#abPriceTableBody .ab-room-price-input');
     let standardTotal = 0;
     let customRoomsTotal = 0;
@@ -1421,26 +1454,43 @@
     const payMode = document.getElementById('abPayMode').value;
     const paidAmount = payMode === 'no_deposit' ? 0 : Number(document.getElementById('abPaidAmount').value || 0);
 
+    const slipInput = document.getElementById('abSlipFile');
+    let slipBase64 = '';
+    let slipMimeType = '';
+
     const btn = document.getElementById('abSubmitBtn');
     const oldText = btn.innerText;
     btn.innerText = '⏳ กำลังบันทึกการจอง...';
     btn.disabled = true;
 
     try {
+      if (slipInput && slipInput.files && slipInput.files[0]) {
+        const file = slipInput.files[0];
+        slipBase64 = await adminFileToBase64(file);
+        slipMimeType = file.type;
+      }
+
+      const bookPayload = {
+        roomIds: abSelectedRoomIds,
+        checkIn,
+        checkOut,
+        customerName,
+        phone,
+        address,
+        taxId,
+        paymentType: 'deposit',
+        depositAmount: paidAmount
+      };
+
+      if (slipBase64) {
+        bookPayload.slipBase64 = slipBase64;
+        bookPayload.slipMimeType = slipMimeType;
+      }
+
       const bookRes = await fetch(`${API_BASE_URL}/api/bookings`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          roomIds: abSelectedRoomIds,
-          checkIn,
-          checkOut,
-          customerName,
-          phone,
-          address,
-          taxId,
-          paymentType: 'deposit',
-          depositAmount: paidAmount
-        })
+        body: JSON.stringify(bookPayload)
       });
       const bookResult = await bookRes.json();
       if (!bookResult.success) {
@@ -1482,7 +1532,6 @@
       btn.disabled = false;
     }
   }
-
 
 
   if ('serviceWorker' in navigator) {

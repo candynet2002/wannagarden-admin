@@ -187,11 +187,12 @@
     </div>
     <!-- แถบกรองสถานะการชำระเงิน & สรุปยอด -->
     <div id="payFilterSection" style="display:none;">
-      <div class="pay-filter-bar">
+            <div class="pay-filter-bar">
         <button type="button" class="pay-pill active" onclick="filterPayment('all', this)">ทั้งหมด</button>
         <button type="button" class="pay-pill" onclick="filterPayment('paid', this)">🟢 ชำระแล้ว</button>
-        <button type="button" class="pay-pill" onclick="filterPayment('unpaid', this)">🔴 ค้างชำระ</button>
+        <button type="button" class="pay-pill" onclick="filterPayment('unpaid_or_deposit', this)">🔴 ค้างชำระ</button>
       </div>
+
       <div class="pay-summary-banner" id="paySummaryBanner"></div>
     </div>
 

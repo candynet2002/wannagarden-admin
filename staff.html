@@ -1,1 +1,58 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <script>
+    // ระบบป้องกันการแอบเข้า URL ตรง (Staff และ Admin เข้าได้)
+    (function() {
+        const role = sessionStorage.getItem("wg_role");
+        if (role !== "staff" && role !== "admin") {
+            window.location.replace("login.html");
+        }
+    })();
+  </script>
 
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Staff WN - Wanna Garden (พนักงาน)</title>
+  <link rel="manifest" href="/manifest.json?v=2">
+  <link rel="icon" type="image/png" href="/app-icon.png?v=2">
+  <link rel="apple-touch-icon" href="/app-icon.png?v=2">
+  <meta name="theme-color" content="#0f766e">
+  <link href="https://googleapis.com" rel="stylesheet">
+
+  <style>
+    * { box-sizing: border-box; font-family: 'Prompt', sans-serif; }
+    body { background: #f1f5f9; margin: 0; padding: 15px; color: #1e293b; }
+    .container { max-width: 900px; margin: 0 auto; }
+    .header { background: #0f766e; color: #fff; padding: 15px 18px; border-radius: 12px; display: flex; align-items: center; gap: 12px; margin-bottom: 15px; flex-wrap: wrap; }
+    .header img { width: 52px; height: 52px; background: #fff; border-radius: 50%; padding: 4px; object-fit: contain; }
+    .header h2 { margin: 0; font-size: 17px; }
+    .header-actions { display: flex; gap: 6px; margin-left: auto; flex-wrap: wrap; }
+    .login-box { max-width: 360px; margin: 40px auto; background: #fff; padding: 25px; border-radius: 14px; text-align: center; box-shadow: 0 4px 15px rgba(0,0,0,0.08); }
+    .login-box input { width: 100%; padding: 12px; font-size: 18px; text-align: center; border: 1px solid #cbd5e1; border-radius: 8px; margin: 12px 0; }
+    .staff-policy-bar { background: #fffbeb; border: 1px solid #fde68a; color: #92400e; padding: 8px 12px; border-radius: 8px; font-size: 12px; margin-bottom: 12px; line-height: 1.5; }
+
+    /* การ์ด 4 ใบ */
+    .status-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 16px; }
+    .status-card { border: 2.5px solid transparent; border-radius: 10px; padding: 10px 6px; text-align: center; cursor: pointer; transition: all 0.2s ease; user-select: none; }
+    .status-card:active { transform: scale(0.95); }
+    .status-card .label { font-size: 12px; font-weight: 600; margin-bottom: 4px; white-space: nowrap; }
+    .status-card .count { font-size: 18px; font-weight: 700; line-height: 1.2; }
+    .status-card.pending { background-color: #fef3c7; }
+    .status-card.pending .label, .status-card.pending .count { color: #b45309; }
+    .status-card.active.pending { border-color: #d97706; box-shadow: 0 3px 10px rgba(217, 119, 6, 0.28); }
+    .status-card.confirmed { background-color: #dcfce7; }
+    .status-card.confirmed .label, .status-card.confirmed .count { color: #15803d; }
+    .status-card.active.confirmed { border-color: #16a34a; box-shadow: 0 3px 10px rgba(22, 163, 74, 0.28); }
+    .status-card.cancelled { background-color: #fee2e2; }
+    .status-card.cancelled .label, .status-card.cancelled .count { color: #b91c1c; }
+    .status-card.active.cancelled { border-color: #dc2626; box-shadow: 0 3px 10px rgba(220, 38, 38, 0.28); }
+    .status-card.all { background-color: #dbeafe; }
+    .status-card.all .label, .status-card.all .count { color: #1d4ed8; }
+    .status-card.active.all { border-color: #1e3a8a; box-shadow: 0 3px 10px rgba(30, 58, 138, 0.28); }
+    @media (max-width: 380px) {
+      .status-card { padding: 8px 4px; }
+      .status-card .label { font-size: 11px; }
+      .status-card .count { font-size: 16px; }
+    }
+    

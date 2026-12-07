@@ -1246,6 +1246,10 @@
 
   // รายชื่อห้องพักทั้งหมดของรีสอร์ท (เรียงตามลำดับที่ต้องการให้แสดงในรายงานรายวัน)
   const ALL_RESORT_ROOMS = ['D1', 'D2', 'D3', 'D4', 'D5', 'V2', 'V3', 'V4', 'V5', 'A1', 'A2', 'VIP'];
+  
+  function goToReportPage() {
+    window.location.href = `report.html?pin=${encodeURIComponent(currentPin)}`;
+  }
 
   function openReportModal() {
     const today = new Date().toISOString().split('T')[0];

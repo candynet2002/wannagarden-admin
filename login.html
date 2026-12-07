@@ -1,122 +1,75 @@
 <!DOCTYPE html>
 <html lang="th">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>เข้าสู่ระบบ - Wanna Garden Resort</title>
-    <link href="https://googleapis.com" rel="stylesheet">
-    <style>
-        * { box-sizing: border-box; font-family: 'Prompt', sans-serif; }
-        body {
-            margin: 0; padding: 0;
-            background: linear-gradient(135deg, #1e3c72 0%, #2a5298 100%);
-            height: 100vh; display: flex; align-items: center; justify-content: center;
-        }
-        .login-card {
-            background: #ffffff; width: 90%; max-width: 360px;
-            padding: 30px 25px; border-radius: 20px;
-            box-shadow: 0 15px 35px rgba(0,0,0,0.25); text-align: center;
-        }
-        .resort-title { font-size: 22px; font-weight: 600; color: #1e3c72; margin-bottom: 5px; }
-        .sub-title { font-size: 14px; color: #666; margin-bottom: 25px; }
-        .pin-display {
-            width: 100%; height: 55px; font-size: 28px; letter-spacing: 12px;
-            text-align: center; border: 2px solid #e0e0e0; border-radius: 12px;
-            margin-bottom: 15px; background: #f8f9fa; color: #333;
-        }
-        .error-msg {
-            color: #d9534f; font-size: 13px; min-height: 20px; margin-bottom: 10px;
-        }
-        .numpad {
-            display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px;
-        }
-        .num-btn {
-            background: #f1f3f5; border: none; border-radius: 12px;
-            height: 60px; font-size: 22px; font-weight: 500; color: #333;
-            cursor: pointer; transition: 0.15s;
-        }
-        .num-btn:active { background: #dce2e8; transform: scale(0.96); }
-        .btn-clear { background: #ffe3e3; color: #c92a2a; font-size: 16px; }
-        .btn-enter { background: #2b8a3e; color: #fff; font-size: 16px; }
-    </style>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>เข้าสู่ระบบ - Wanna Garden Resort</title>
+  <link rel="manifest" href="/manifest.json?v=2">
+  <link rel="icon" type="image/png" href="/app-icon.png?v=2">
+  <meta name="theme-color" content="#1e3a8a">
+  <style>
+    * { box-sizing: border-box; font-family: 'Prompt', sans-serif; }
+    body { background: #f1f5f9; margin: 0; padding: 15px; display: flex; justify-content: center; align-items: center; min-height: 100vh; }
+    .login-box { width: 100%; max-width: 360px; background: #fff; padding: 28px 24px; border-radius: 16px; text-align: center; box-shadow: 0 4px 20px rgba(0,0,0,0.08); }
+    .login-box img { width: 85px; height: 85px; object-fit: contain; margin-bottom: 8px; }
+    .login-box h3 { margin: 0 0 6px 0; color: #1e3a8a; font-size: 19px; }
+    .login-box p { margin: 0 0 18px 0; color: #64748b; font-size: 13px; }
+    .login-box input { width: 100%; padding: 12px; font-size: 20px; letter-spacing: 4px; text-align: center; border: 1.5px solid #cbd5e1; border-radius: 10px; margin-bottom: 14px; outline: none; }
+    .login-box input:focus { border-color: #2563eb; }
+    .btn-login { width: 100%; padding: 12px; background: #1e3a8a; color: #fff; border: none; border-radius: 10px; font-size: 16px; font-weight: 600; cursor: pointer; }
+    .btn-login:disabled { background: #94a3b8; }
+  </style>
 </head>
 <body>
+  <div class="login-box">
+    <img src="logo.png" alt="Wanna Garden Logo">
+    <h3>Wanna Garden Resort</h3>
+    <p>ระบบจัดการห้องพักและใบเสร็จ</p>
+    <input type="password" id="pinInput" placeholder="••••••" maxlength="8" onkeyup="if(event.key==='Enter') handleLogin()">
+    <button class="btn-login" id="loginBtn" onclick="handleLogin()">เข้าสู่ระบบ</button>
+  </div>
 
-<div class="login-card">
-    <div class="resort-title">Wanna Garden Resort</div>
-    <div class="sub-title">กรุณากรอกรหัส PIN เพื่อเข้าสู่ระบบจัดการ</div>
+  <script>
+    const API_BASE_URL = 'https://onrender.com';
 
-    <input type="password" id="pinInput" class="pin-display" maxlength="6" readonly placeholder="••••">
-    <div id="errorMsg" class="error-msg"></div>
+    // ตั้งค่ารหัส PIN แยกสิทธิ์ที่นี่ (เปลี่ยนตัวเลขได้ตามต้องการ)
+    const ADMIN_PIN = '123456'; // รหัส PIN ของแอดมินหลัก (ต้องตรงกับรหัสใน Server)
+    const STAFF_PIN = '9999';   // รหัส PIN ของพนักงาน
 
-    <div class="numpad">
-        <button class="num-btn" onclick="addNum('1')">1</button>
-        <button class="num-btn" onclick="addNum('2')">2</button>
-        <button class="num-btn" onclick="addNum('3')">3</button>
-        <button class="num-btn" onclick="addNum('4')">4</button>
-        <button class="num-btn" onclick="addNum('5')">5</button>
-        <button class="num-btn" onclick="addNum('6')">6</button>
-        <button class="num-btn" onclick="addNum('7')">7</button>
-        <button class="num-btn" onclick="addNum('8')">8</button>
-        <button class="num-btn" onclick="addNum('9')">9</button>
-        <button class="num-btn btn-clear" onclick="clearPin()">ล้าง</button>
-        <button class="num-btn" onclick="addNum('0')">0</button>
-        <button class="num-btn btn-enter" onclick="checkPin()">ตกลง</button>
-    </div>
-</div>
+    async function handleLogin() {
+      const inputPin = document.getElementById('pinInput').value.trim();
+      if (!inputPin) return alert('กรุณากรอกรหัส PIN');
 
-<script>
-    // ==========================================
-    // ตั้งค่ารหัส PIN แยกตามตำแหน่ง (แก้ไขตัวเลขตรงนี้ได้)
-    // ==========================================
-    const PIN_CONFIG = {
-        ADMIN: "434411",   // รหัสผู้บริหาร / แอดมินหลัก (เข้า index.html)
-        STAFF: "56789"    // รหัสพนักงานกะดึก / แอดมินย่อย (เข้า staff.html)
-    };
+      let role = '';
+      if (inputPin === ADMIN_PIN) role = 'admin';
+      else if (inputPin === STAFF_PIN) role = 'staff';
+      else return alert('❌ รหัส PIN ไม่ถูกต้อง');
 
-    let currentPin = "";
-    const pinInput = document.getElementById("pinInput");
-    const errorMsg = document.getElementById("errorMsg");
+      const btn = document.getElementById('loginBtn');
+      btn.innerText = '⏳ กำลังตรวจสอบสิทธิ์...';
+      btn.disabled = true;
 
-    // ล้างสิทธิ์เก่าทุกครั้งที่กลับมาหน้า Login
-    sessionStorage.removeItem("wg_role");
-    sessionStorage.removeItem("wg_login_time");
+      try {
+        const res = await fetch(`${API_BASE_URL}/api/admin/bookings`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ pin: ADMIN_PIN })
+        });
+        const result = await res.json();
 
-    function addNum(num) {
-        if (currentPin.length < 6) {
-            currentPin += num;
-            pinInput.value = currentPin;
-            errorMsg.textContent = "";
-        }
+        if (!result.success) return alert(result.message || 'รหัส PIN ไม่ตรงกับระบบฐานข้อมูล');
+
+        sessionStorage.setItem('wg_role', role);
+        sessionStorage.setItem('wg_api_pin', ADMIN_PIN);
+
+        window.location.replace(role === 'admin' ? 'index.html' : 'staff.html');
+      } catch (e) {
+        alert('ไม่สามารถเชื่อมต่อเซิร์ฟเวอร์ได้: ' + e.message);
+      } finally {
+        btn.innerText = 'เข้าสู่ระบบ';
+        btn.disabled = false;
+      }
     }
-
-    function clearPin() {
-        currentPin = "";
-        pinInput.value = "";
-        errorMsg.textContent = "";
-    }
-
-    function checkPin() {
-        if (currentPin === PIN_CONFIG.ADMIN) {
-            // บันทึกสิทธิ์แอดมินหลัก (ใช้ sessionStorage เพื่อความปลอดภัย ปิดแท็บแล้วต้องล็อกอินใหม่)
-            sessionStorage.setItem("wg_role", "admin");
-            sessionStorage.setItem("wg_login_time", Date.now());
-            window.location.href = "index.html";
-        } 
-        else if (currentPin === PIN_CONFIG.STAFF) {
-            // บันทึกสิทธิ์พนักงาน
-            sessionStorage.setItem("wg_role", "staff");
-            sessionStorage.setItem("wg_login_time", Date.now());
-            window.location.href = "staff.html";
-        } 
-        else {
-            errorMsg.textContent = "รหัส PIN ไม่ถูกต้อง กรุณาลองใหม่";
-            currentPin = "";
-            pinInput.value = "";
-        }
-    }
-</script>
-
+  </script>
 </body>
 </html>
-

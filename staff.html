@@ -1058,4 +1058,538 @@
       printBtn.disabled = false;
     }
   }
+    // =========================================================
+  // ระบบพนักงานจองห้องพักหน้างาน / โทรจอง (ล็อกส่วนลด 50/200 บ. ห้ามซ้อนกัน)
+  // =========================================================
+  let abAvailableRoomsData = [];
+  let abSelectedRoomIds = [];
+
+  function previewAdminSlip(input) {
+    const box = document.getElementById('abSlipPreviewBox');
+    const img = document.getElementById('abSlipPreviewImg');
+    if (input.files && input.files[0]) {
+      const reader = new FileReader();
+      reader.onload = function(e) { img.src = e.target.result; box.style.display = 'block'; };
+      reader.readAsDataURL(input.files[0]);
+    } else {
+      box.style.display = 'none'; img.src = '';
+    }
+  }
+
+  function clearAdminSlip() {
+    document.getElementById('abSlipFile').value = '';
+    document.getElementById('abSlipPreviewBox').style.display = 'none';
+    document.getElementById('abSlipPreviewImg').src = '';
+  }
+
+  function adminFileToBase64(file) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.readAsDataURL(file);
+      reader.onload = () => resolve(reader.result.includes(',') ? reader.result.split(',')[1] : reader.result);
+      reader.onerror = error => reject(error);
+    });
+  }
+
+  function openAdminBookModal() {
+    const today = new Date();
+    const tomorrow = new Date(today);
+    tomorrow.setDate(tomorrow.getDate() + 1);
+
+    document.getElementById('abCheckIn').value = today.toISOString().split('T')[0];
+    document.getElementById('abCheckOut').value = tomorrow.toISOString().split('T')[0];
+    document.getElementById('abCustName').value = '';
+    document.getElementById('abCustPhone').value = '';
+    document.getElementById('abCustAddress').value = '';
+    document.getElementById('abCustTaxId').value = '';
+    const lumpInp = document.getElementById('abLumpSumDiscount');
+    lumpInp.value = 0;
+    lumpInp.disabled = false;
+    document.getElementById('abDiscountRuleNotice').innerText = '';
+    document.getElementById('abPayMode').value = 'no_deposit';
+    document.getElementById('abPaidAmount').value = 0;
+    clearAdminSlip();
+    document.getElementById('abSelectedPriceSection').style.display = 'none';
+    document.getElementById('abSummaryBox').style.display = 'none';
+    abSelectedRoomIds = [];
+
+    document.getElementById('adminBookModal').style.display = 'flex';
+    fetchRoomsForAdminBook();
+  }
+
+  function closeAdminBookModal() { document.getElementById('adminBookModal').style.display = 'none'; }
+    async function fetchRoomsForAdminBook() {
+    const checkIn = document.getElementById('abCheckIn').value;
+    const checkOut = document.getElementById('abCheckOut').value;
+    const grid = document.getElementById('abRoomsGrid');
+
+    if (!checkIn || !checkOut || checkIn >= checkOut) {
+      grid.innerHTML = `<div style="grid-column:span 4; text-align:center; color:#ef4444; font-size:12px; padding:8px;">วันที่ออกต้องมากกว่าวันที่เข้าพัก</div>`;
+      document.getElementById('abSelectedPriceSection').style.display = 'none';
+      return;
+    }
+
+    const nights = Math.max(1, Math.round((new Date(checkOut) - new Date(checkIn)) / (1000 * 60 * 60 * 24)));
+    document.getElementById('abNightsText').innerText = nights;
+
+    grid.innerHTML = `<div style="grid-column:span 4; text-align:center; color:#64748b; font-size:12px; padding:8px;">⏳ กำลังเช็กห้องว่าง...</div>`;
+    abSelectedRoomIds = [];
+    document.getElementById('abSelectedPriceSection').style.display = 'none';
+    document.getElementById('abSummaryBox').style.display = 'none';
+
+    try {
+      const res = await fetch(`${API_BASE_URL}/api/rooms?checkIn=${checkIn}&checkOut=${checkOut}`);
+      abAvailableRoomsData = await res.json();
+      grid.innerHTML = '';
+
+      abAvailableRoomsData.forEach(r => {
+        if (r.isAvailable) {
+          grid.innerHTML += `
+            <button type="button" id="abRoomBtn_${r.roomId}" onclick="toggleAdminBookRoom('${r.roomId}')" 
+              style="padding:6px 4px; border:1.5px solid #cbd5e1; border-radius:6px; background:#fff; font-size:12px; font-weight:600; cursor:pointer;">
+              ${r.roomId}<br><span style="font-size:10px; font-weight:400; color:#64748b;">${r.price}บ.</span>
+            </button>
+          `;
+        } else {
+          grid.innerHTML += `
+            <button type="button" disabled 
+              style="padding:6px 4px; border:1px solid #e2e8f0; border-radius:6px; background:#f1f5f9; color:#94a3b8; font-size:12px; cursor:not-allowed;">
+              ${r.roomId}<br><span style="font-size:10px;">ไม่ว่าง</span>
+            </button>
+          `;
+        }
+      });
+    } catch (e) {
+      grid.innerHTML = `<div style="grid-column:span 4; text-align:center; color:#ef4444; font-size:12px;">โหลดข้อมูลห้องไม่สำเร็จ</div>`;
+    }
+  }
+
+  function toggleAdminBookRoom(roomId) {
+    const idx = abSelectedRoomIds.indexOf(roomId);
+    const btn = document.getElementById(`abRoomBtn_${roomId}`);
+    if (idx > -1) {
+      abSelectedRoomIds.splice(idx, 1);
+      btn.style.background = '#fff'; btn.style.borderColor = '#cbd5e1'; btn.style.color = '#1e293b';
+    } else {
+      abSelectedRoomIds.push(roomId);
+      btn.style.background = '#dcfce7'; btn.style.borderColor = '#16a34a'; btn.style.color = '#15803d';
+    }
+    renderAdminBookPriceTable();
+  }
+
+  function renderAdminBookPriceTable() {
+    const section = document.getElementById('abSelectedPriceSection');
+    const summaryBox = document.getElementById('abSummaryBox');
+    if (abSelectedRoomIds.length === 0) {
+      section.style.display = 'none'; summaryBox.style.display = 'none'; return;
+    }
+
+    section.style.display = 'block';
+    summaryBox.style.display = 'block';
+
+    const checkIn = document.getElementById('abCheckIn').value;
+    const checkOut = document.getElementById('abCheckOut').value;
+    const nights = Math.max(1, Math.round((new Date(checkOut) - new Date(checkIn)) / (1000 * 60 * 60 * 24)));
+
+    const tbody = document.getElementById('abPriceTableBody');
+    tbody.innerHTML = '';
+
+    abSelectedRoomIds.forEach((rId, i) => {
+      const rObj = abAvailableRoomsData.find(r => r.roomId === rId);
+      const stdPrice = rObj ? Number(rObj.price) : 550;
+      const minAllowed = Math.max(0, stdPrice - 50);
+
+      tbody.innerHTML += `
+        <tr>
+          <td><strong>${rId}</strong></td>
+          <td style="text-align:center;">${nights} คืน</td>
+          <td style="text-align:right;">
+            <input type="number" class="unit-price-input ab-room-price-input" data-room="${rId}" data-default="${stdPrice}" data-nights="${nights}" value="${stdPrice}" min="${minAllowed}" oninput="recalcAdminBookTotals('room')">
+          </td>
+          <td style="text-align:right; font-weight:600;" id="abLineTotal_${i}">${(stdPrice * nights).toLocaleString('th-TH', { minimumFractionDigits: 2 })}</td>
+        </tr>
+      `;
+    });
+
+    recalcAdminBookTotals('init');
+  }
+    function recalcAdminBookTotals(source) {
+    const inputs = document.querySelectorAll('#abPriceTableBody .ab-room-price-input');
+    const lumpInput = document.getElementById('abLumpSumDiscount');
+    const notice = document.getElementById('abDiscountRuleNotice');
+    let lumpDiscount = Number(lumpInput.value || 0);
+
+    // 1. ตรวจสอบเพดานส่วนลดท้ายบิล (ไม่เกิน 200 บาท)
+    if (lumpDiscount > 200) {
+      lumpDiscount = 200;
+      lumpInput.value = 200;
+      alert('⚠️ สิทธิ์พนักงาน: ส่วนลดท้ายบิลลดได้สูงสุดไม่เกิน 200 บาท');
+    }
+
+    // 2. ตรวจสอบเพดานส่วนลดรายห้อง (ไม่เกิน 50 บาท/ห้อง/คืน) และป้องกันการซ้อนกัน
+    let hasRoomDiscount = false;
+    inputs.forEach(inp => {
+      const stdPrice = Number(inp.dataset.default || 0);
+      const minAllowed = Math.max(0, stdPrice - 50);
+      let uPrice = Number(inp.value || 0);
+
+      if (uPrice < minAllowed) {
+        uPrice = minAllowed;
+        inp.value = minAllowed;
+        alert(`⚠️ สิทธิ์พนักงาน: ห้อง ${inp.dataset.room} ลดได้สูงสุดไม่เกิน 50 บาท/คืน (ต่ำสุด ${minAllowed} บ.)`);
+      }
+      if (uPrice < stdPrice) hasRoomDiscount = true;
+    });
+
+    // ล็อกไม่ให้ใช้ส่วนลดรายห้องซ้อนกับส่วนลดท้ายบิล
+    if (hasRoomDiscount) {
+      lumpInput.value = 0;
+      lumpInput.disabled = true;
+      lumpDiscount = 0;
+      notice.innerText = '🔒 ล็อกช่องส่วนลดท้ายบิล (เนื่องจากมีการลดราคารายห้องแล้ว — ห้ามลดซ้อนกัน)';
+    } else if (lumpDiscount > 0) {
+      inputs.forEach(inp => { inp.value = inp.dataset.default; inp.disabled = true; });
+      notice.innerText = '🔒 ล็อกราคาห้องพัก (เนื่องจากใช้ส่วนลดท้ายบิลแล้ว — ห้ามลดซ้อนกัน)';
+    } else {
+      lumpInput.disabled = false;
+      inputs.forEach(inp => { inp.disabled = false; });
+      notice.innerText = '';
+    }
+
+    let sumRooms = 0;
+    inputs.forEach((inp, i) => {
+      const uPrice = Number(inp.value || 0);
+      const nights = Number(inp.dataset.nights || 1);
+      const lineSum = uPrice * nights;
+      sumRooms += lineSum;
+      const cell = document.getElementById(`abLineTotal_${i}`);
+      if (cell) cell.innerText = lineSum.toLocaleString('th-TH', { minimumFractionDigits: 2 });
+    });
+
+    const netPrice = Math.max(0, sumRooms - lumpDiscount);
+    document.getElementById('abGrandNetTotal').innerText = netPrice.toLocaleString('th-TH', { minimumFractionDigits: 2 });
+
+    const payMode = document.getElementById('abPayMode').value;
+    const paidBox = document.getElementById('abPaidInputBox');
+    if (payMode === 'no_deposit') {
+      paidBox.style.display = 'none';
+      document.getElementById('abPaidAmount').value = 0;
+    } else {
+      paidBox.style.display = 'block';
+    }
+
+    const paidNow = payMode === 'no_deposit' ? 0 : Number(document.getElementById('abPaidAmount').value || 0);
+    const balance = Math.max(0, netPrice - paidNow);
+
+    document.getElementById('abSummaryBox').innerHTML = `
+      ยอดสุทธิหลังหักส่วนลด: <strong style="color:#15803d; font-size:14px;">${netPrice.toLocaleString()}</strong> บ.<br>
+      ชำระแล้ว: <strong style="color:#2563eb;">${paidNow.toLocaleString()}</strong> บ. | ค้างชำระหน้างาน: <strong style="color:#ef4444;">${balance.toLocaleString()}</strong> บ.
+    `;
+  }
+  async function submitAdminBook() {
+    if (abSelectedRoomIds.length === 0) return alert('กรุณาเลือกห้องพักอย่างน้อย 1 ห้อง');
+    const customerName = document.getElementById('abCustName').value.trim();
+    const phone = document.getElementById('abCustPhone').value.trim();
+    if (!customerName || !phone) return alert('กรุณากรอกชื่อผู้จองและเบอร์โทรศัพท์');
+
+    const checkIn = document.getElementById('abCheckIn').value;
+    const checkOut = document.getElementById('abCheckOut').value;
+    const address = document.getElementById('abCustAddress').value.trim() || '-';
+    const taxId = document.getElementById('abCustTaxId').value.trim() || '';
+
+    const inputs = document.querySelectorAll('#abPriceTableBody .ab-room-price-input');
+    let standardTotal = 0;
+    let customRoomsTotal = 0;
+    let customPriceNotes = [];
+
+    for (const inp of inputs) {
+      const room = inp.dataset.room;
+      const nights = Number(inp.dataset.nights || 1);
+      const stdPrice = Number(inp.dataset.default || 0);
+      const newPrice = Number(inp.value || 0);
+
+      if (stdPrice - newPrice > 50) {
+        return alert(`⚠️ สิทธิ์พนักงาน: ห้อง ${room} ลดได้สูงสุดไม่เกิน 50 บาท/คืน`);
+      }
+
+      standardTotal += (stdPrice * nights);
+      customRoomsTotal += (newPrice * nights);
+      if (newPrice !== stdPrice) {
+        customPriceNotes.push(`${room} ปรับเป็น ${newPrice} บ./คืน`);
+      }
+    }
+
+    const lumpDiscount = Number(document.getElementById('abLumpSumDiscount').value || 0);
+    if (lumpDiscount > 200) return alert('⚠️ สิทธิ์พนักงาน: ส่วนลดท้ายบิลลดได้สูงสุดไม่เกิน 200 บาท');
+    if (customPriceNotes.length > 0 && lumpDiscount > 0) {
+      return alert('⚠️ ห้ามใช้ส่วนลดรายห้องซ้อนกับส่วนลดท้ายบิล');
+    }
+
+    const roomPriceDiff = Math.max(0, standardTotal - customRoomsTotal);
+    const totalDiscountToSave = roomPriceDiff + lumpDiscount;
+
+    let noteParts = [...customPriceNotes];
+    if (lumpDiscount > 0) noteParts.push(`ลดเหมารวม ${lumpDiscount} บ.`);
+    if (totalDiscountToSave > 0) noteParts.push('[บันทึกโดย Staff]');
+    const discountNote = noteParts.join(', ');
+
+    const payMode = document.getElementById('abPayMode').value;
+    const paidAmount = payMode === 'no_deposit' ? 0 : Number(document.getElementById('abPaidAmount').value || 0);
+
+    const slipInput = document.getElementById('abSlipFile');
+    let slipBase64 = '';
+    let slipMimeType = '';
+
+    const btn = document.getElementById('abSubmitBtn');
+    const oldText = btn.innerText;
+    btn.innerText = '⏳ กำลังบันทึกการจอง...';
+    btn.disabled = true;
+
+    try {
+      if (slipInput && slipInput.files && slipInput.files[0]) {
+        const file = slipInput.files[0];
+        slipBase64 = await adminFileToBase64(file);
+        slipMimeType = file.type;
+      }
+
+      const bookPayload = {
+        roomIds: abSelectedRoomIds,
+        checkIn, checkOut, customerName, phone, address, taxId,
+        paymentType: 'deposit',
+        depositAmount: paidAmount
+      };
+
+      if (slipBase64) {
+        bookPayload.slipBase64 = slipBase64;
+        bookPayload.slipMimeType = slipMimeType;
+      }
+
+      const bookRes = await fetch(`${API_BASE_URL}/api/bookings`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(bookPayload)
+      });
+      const bookResult = await bookRes.json();
+      if (!bookResult.success) return alert(bookResult.message || 'บันทึกการจองไม่สำเร็จ');
+
+      const listRes = await fetch(`${API_BASE_URL}/api/admin/bookings`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ pin: currentPin })
+      });
+      const listResult = await listRes.json();
+      if (listResult.success) {
+        const createdBooking = listResult.bookings.find(item => item.baseId === bookResult.bookingId);
+        if (createdBooking) {
+          await fetch(`${API_BASE_URL}/api/admin/update`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              pin: currentPin,
+              rowNumbers: createdBooking.rowNumbers,
+              newStatus: 'confirmed',
+              confirmedPaidAmount: paidAmount,
+              discount: totalDiscountToSave,
+              discountNote: discountNote
+            })
+          });
+        }
+      }
+
+      // ปลดล็อกให้พนักงานกดพิมพ์ใบเสร็จของบิลที่เพิ่งสร้างใหม่นี้ได้ทันที
+      newlyActionedIds.add(bookResult.bookingId);
+
+      closeAdminBookModal();
+      alert(`✅ บันทึกและยืนยันการจองสำเร็จ! (รหัสจอง: ${bookResult.bookingId})`);
+      loadBookings();
+    } catch (e) {
+      alert('เกิดข้อผิดพลาดในการเชื่อมต่อเซิร์ฟเวอร์');
+    } finally {
+      btn.innerText = oldText;
+      btn.disabled = false;
+    }
+  }
+    // =========================================================
+  // ระบบเพิ่มห้องพัก / ที่นอนเสริม (ล็อกส่วนลดห้องเพิ่ม <= 50 บ./คืน)
+  // =========================================================
+  let extraTargetIdx = null;
+  let extraAvailRooms = [];
+  let extraSelectedRoomIds = [];
+
+  async function openAddExtraModal(idx) {
+    extraTargetIdx = idx;
+    const b = allBookings[idx];
+    extraSelectedRoomIds = [];
+
+    document.getElementById('extraCustInfo').innerHTML = `รหัส <strong>${b.baseId}</strong> | คุณ <strong>${b.customerName}</strong> (${b.checkIn} ถึง ${b.checkOut} = <strong>${b.nights} คืน</strong>)`;
+    document.getElementById('extraBedQty').value = 0;
+    document.getElementById('extraBedPrice').value = 150;
+    document.getElementById('extraRoomPriceBox').style.display = 'none';
+    document.getElementById('extraRoomsGrid').innerHTML = `<div style="grid-column:span 4; text-align:center; font-size:12px; color:#64748b; padding:8px;">⏳ กำลังเช็กห้องว่าง...</div>`;
+    recalcExtraTotal();
+    document.getElementById('addExtraModal').style.display = 'flex';
+
+    try {
+      const res = await fetch(`${API_BASE_URL}/api/rooms?checkIn=${b.checkIn}&checkOut=${b.checkOut}`);
+      extraAvailRooms = await res.json();
+      const grid = document.getElementById('extraRoomsGrid');
+      grid.innerHTML = '';
+
+      extraAvailRooms.forEach(r => {
+        if (r.isAvailable) {
+          grid.innerHTML += `
+            <button type="button" id="exRoomBtn_${r.roomId}" onclick="toggleExtraRoom('${r.roomId}')" 
+              style="padding:6px 4px; border:1.5px solid #cbd5e1; border-radius:6px; background:#fff; font-size:12px; font-weight:600; cursor:pointer;">
+              ${r.roomId}<br><span style="font-size:10px; font-weight:400; color:#64748b;">${r.price}บ.</span>
+            </button>
+          `;
+        } else {
+          grid.innerHTML += `
+            <button type="button" disabled 
+              style="padding:6px 4px; border:1px solid #e2e8f0; border-radius:6px; background:#f1f5f9; color:#94a3b8; font-size:12px; cursor:not-allowed;">
+              ${r.roomId}<br><span style="font-size:10px;">ไม่ว่าง</span>
+            </button>
+          `;
+        }
+      });
+    } catch (e) {
+      document.getElementById('extraRoomsGrid').innerHTML = `<div style="grid-column:span 4; color:#ef4444; font-size:12px;">โหลดข้อมูลห้องไม่สำเร็จ</div>`;
+    }
+  }
+
+  function closeAddExtraModal() { document.getElementById('addExtraModal').style.display = 'none'; }
+
+  function toggleExtraRoom(roomId) {
+    const idx = extraSelectedRoomIds.indexOf(roomId);
+    const btn = document.getElementById(`exRoomBtn_${roomId}`);
+    if (idx > -1) {
+      extraSelectedRoomIds.splice(idx, 1);
+      btn.style.background = '#fff'; btn.style.borderColor = '#cbd5e1'; btn.style.color = '#1e293b';
+    } else {
+      extraSelectedRoomIds.push(roomId);
+      btn.style.background = '#f3e8ff'; btn.style.borderColor = '#7c3aed'; btn.style.color = '#6d28d9';
+    }
+    renderExtraRoomPrices();
+  }
+
+  function renderExtraRoomPrices() {
+    const box = document.getElementById('extraRoomPriceBox');
+    const list = document.getElementById('extraRoomPriceList');
+    if (extraSelectedRoomIds.length === 0) {
+      box.style.display = 'none'; recalcExtraTotal(); return;
+    }
+    box.style.display = 'block';
+    list.innerHTML = '';
+    extraSelectedRoomIds.forEach(rId => {
+      const rObj = extraAvailRooms.find(r => r.roomId === rId);
+      const stdP = rObj ? Number(rObj.price) : 550;
+      const minP = Math.max(0, stdP - 50);
+      list.innerHTML += `
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-top:4px; font-size:13px;">
+          <span>ห้อง <strong>${rId}</strong> (ลดได้สูงสุด 50 บ.):</span>
+          <input type="number" class="ex-room-price-inp" data-room="${rId}" data-std="${stdP}" value="${stdP}" min="${minP}" oninput="recalcExtraTotal()" style="width:100px; text-align:right; font-weight:700;">
+        </div>
+      `;
+    });
+    recalcExtraTotal();
+  }
+
+  function recalcExtraTotal() {
+    if (extraTargetIdx === null) return;
+    const b = allBookings[extraTargetIdx];
+    const nights = Number(b.nights || 1);
+
+    let addRoomsTotal = 0;
+    document.querySelectorAll('.ex-room-price-inp').forEach(inp => {
+      const stdP = Number(inp.dataset.std || 0);
+      const minP = Math.max(0, stdP - 50);
+      let val = Number(inp.value || 0);
+      if (val < minP) {
+        val = minP;
+        inp.value = minP;
+        alert(`⚠️ สิทธิ์พนักงาน: ห้อง ${inp.dataset.room} ลดได้สูงสุดไม่เกิน 50 บาท/คืน`);
+      }
+      addRoomsTotal += val * nights;
+    });
+
+    const bedQty = Number(document.getElementById('extraBedQty').value || 0);
+    const bedPriceInp = document.getElementById('extraBedPrice');
+    let bedPrice = Number(bedPriceInp.value || 0);
+    if (bedPrice < 150) {
+      bedPrice = 150;
+      bedPriceInp.value = 150;
+    }
+    const addBedTotal = bedQty * bedPrice * nights;
+
+    const totalAdded = addRoomsTotal + addBedTotal;
+    document.getElementById('extraSummaryBox').innerHTML = `
+      ยอดค่าห้องที่เพิ่ม: <strong>${addRoomsTotal.toLocaleString()}</strong> บ.<br>
+      ยอดค่าที่นอนเสริม (${bedQty} ชุด x ${nights} คืน): <strong>${addBedTotal.toLocaleString()}</strong> บ.<br>
+      รวมยอดบวกเพิ่มในบิลนี้: <strong style="color:#7c3aed; font-size:15px;">+${totalAdded.toLocaleString()}</strong> บ.
+    `;
+  }
+
+  async function submitAddExtraModal() {
+    const b = allBookings[extraTargetIdx];
+    const nights = Number(b.nights || 1);
+    const extraRooms = [];
+    let extraDiscount = 0;
+
+    for (const inp of document.querySelectorAll('.ex-room-price-inp')) {
+      const rId = inp.dataset.room;
+      const stdP = Number(inp.dataset.std || 0);
+      const newP = Number(inp.value || 0);
+      if (stdP - newP > 50) return alert(`⚠️ สิทธิ์พนักงาน: ห้อง ${rId} ลดได้สูงสุดไม่เกิน 50 บาท/คืน`);
+      extraRooms.push({ roomId: rId, unitPrice: newP });
+      if (newP < stdP) extraDiscount += (stdP - newP) * nights;
+    }
+
+    const bedQty = Number(document.getElementById('extraBedQty').value || 0);
+    const bedPrice = Number(document.getElementById('extraBedPrice').value || 0);
+
+    if (extraRooms.length === 0 && bedQty <= 0) {
+      return alert('กรุณาเลือกห้องพักเพิ่ม หรือระบุจำนวนที่นอนเสริมอย่างน้อย 1 รายการ');
+    }
+
+    const btn = document.getElementById('extraSubmitBtn');
+    const oldText = btn.innerText;
+    btn.innerText = '⏳ กำลังบันทึก...';
+    btn.disabled = true;
+
+    try {
+      const res = await fetch(`${API_BASE_URL}/api/admin/add-extras`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          pin: currentPin,
+          baseId: b.baseId,
+          extraRooms,
+          extraBedQty: bedQty,
+          extraBedPricePerNight: bedPrice,
+          extraDiscount
+        })
+      });
+      const result = await res.json();
+      if (!result.success) return alert(result.message || 'ไม่สามารถเพิ่มรายการได้');
+
+      newlyActionedIds.add(b.baseId);
+      closeAddExtraModal();
+      alert('✅ เพิ่มรายการเข้าใบจองเรียบร้อยแล้ว!');
+      loadBookings();
+    } catch (e) {
+      alert('เกิดข้อผิดพลาดในการเชื่อมต่อเซิร์ฟเวอร์');
+    } finally {
+      btn.innerText = oldText;
+      btn.disabled = false;
+    }
+  }
+
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('sw.js');
+    });
+  }
+</script>
+</body>
+</html>
   

@@ -3,14 +3,15 @@
 <html lang="th">
 <head>
   <script>
-    // ระบบป้องกันการแอบเข้า URL ตรง (เฉพาะ Admin)
+    // ระบบป้องกันการแอบเข้า URL ตรง (Staff และ Admin เข้าได้)
     (function() {
         const role = sessionStorage.getItem("wg_role");
-        if (role !== "admin") {
+        if (role !== "staff" && role !== "admin") {
             window.location.replace("login.html");
         }
     })();
-</script>
+  </script>
+
 
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">

@@ -784,3 +784,128 @@
     if (result.success) loadBookings();
     else alert(result.message);
   }
+  // =========================================================
+  // ระบบคำนวณตัวเลขและเตรียมพิมพ์ใบเสร็จ A5 (ล็อกราคาและวันที่)
+  // =========================================================
+  function thaiBahtText(num) {
+    num = parseFloat(num).toFixed(2);
+    const [integer, fraction] = num.split('.');
+    const digits = ['ศูนย์', 'หนึ่ง', 'สอง', 'สาม', 'สี่', 'ห้า', 'หก', 'เจ็ด', 'แปด', 'เก้า'];
+    const units = ['', 'สิบ', 'ร้อย', 'พัน', 'หมื่น', 'แสน', 'ล้าน'];
+    function convert(n) {
+      let res = '';
+      for (let i = 0; i < n.length; i++) {
+        let d = parseInt(n[i]);
+        let pos = n.length - i - 1;
+        if (d !== 0) {
+          if (pos === 1 && d === 1) res += '';
+          else if (pos === 1 && d === 2) res += 'ยี่';
+          else if (pos === 0 && d === 1 && n.length > 1) res += 'เอ็ด';
+          else res += digits[d];
+          res += units[pos];
+        }
+      }
+      return res;
+    }
+    let text = parseInt(integer) === 0 ? 'ศูนย์บาท' : convert(integer) + 'บาท';
+    text += parseInt(fraction) === 0 ? 'ถ้วน' : convert(fraction) + 'สตางค์';
+    return `( ${text} )`;
+  }
+
+  function formatShortThaiDate(dateObj) {
+    const shortMonths = ['มค.', 'กพ.', 'มีค.', 'เมย.', 'พค.', 'มิย.', 'กค.', 'สค.', 'กย.', 'ตค.', 'พย.', 'ธค.'];
+    return `${dateObj.getDate()} ${shortMonths[dateObj.getMonth()]} ${dateObj.getFullYear() + 543}`;
+  }
+
+  function getRoomPrice(roomName) {
+    const room = roomName.trim().toUpperCase();
+    if (room.includes('ที่นอนเสริม')) return 0;
+    if (room === 'VIP') return 1000;
+    if (['D1', 'D2', 'D3', 'D4', 'D5'].includes(room)) return 450;
+    return 550;
+  }
+
+  function parseRoomAndLumpDiscount(b) {
+    const note = b.discountNote || '';
+    const totalDiscount = Number(b.discount || 0);
+    const nights = Number(b.nights || 1);
+    const customPrices = {};
+    let perRoomDiscountEach = 0;
+    let roomDiscountTotal = 0;
+
+    const customRegex = /([A-Za-z0-9]+)\s*ปรับเป็น\s*(\d+(?:\.\d+)?)\s*บ\.\/คืน/g;
+    let match;
+    while ((match = customRegex.exec(note)) !== null) {
+      customPrices[match[1].trim().toUpperCase()] = Number(match[2]);
+    }
+
+    const perRoomMatch = note.match(/ลดห้องละ\s*(\d+(?:\.\d+)?)\s*บ\.\/คืน/);
+    if (perRoomMatch) perRoomDiscountEach = Number(perRoomMatch[1]);
+
+    const roomEffectivePrices = {};
+    b.rooms.forEach(room => {
+      const rUpper = room.trim().toUpperCase();
+      const stdPrice = getRoomPrice(room);
+      let effPrice = stdPrice;
+
+      if (customPrices[rUpper] !== undefined) effPrice = customPrices[rUpper];
+      else if (perRoomDiscountEach > 0) effPrice = Math.max(0, stdPrice - perRoomDiscountEach);
+
+      roomEffectivePrices[room] = effPrice;
+      roomDiscountTotal += Math.max(0, (stdPrice - effPrice) * nights);
+    });
+
+    const remainingLumpDiscount = Math.max(0, totalDiscount - roomDiscountTotal);
+    const lumpNoteMatch = note.match(/ลดเหมารวม\s*\d+(?:\.\d+)?\s*บ\./);
+    const lumpNoteText = lumpNoteMatch ? `(${lumpNoteMatch[0]})` : '';
+
+    return { roomEffectivePrices, remainingLumpDiscount, lumpNoteText };
+  }
+
+  function openPrintModal(idx, docType) {
+    selectedBookingIdx = idx;
+    currentPrintDocType = docType;
+    const b = allBookings[idx];
+
+    document.getElementById('printModalTitle').innerText = docType === 'receipt' ? '🖨️ ตรวจสอบรายการพิมพ์ใบเสร็จ (A5)' : '📄 ตรวจสอบรายการพิมพ์ใบจอง (A5)';
+    document.getElementById('confirmPrintBtn').innerText = docType === 'receipt' ? '🖨️ สั่งพิมพ์ใบเสร็จ' : '🖨️ สั่งพิมพ์ใบจอง';
+    document.getElementById('printModalCustInfo').innerHTML = `ลูกค้า: <strong>${b.customerName}</strong> | เข้าพัก ${b.nights} คืน`;
+    document.getElementById('modalBillDate').value = new Date().toISOString().split('T')[0];
+
+    const { roomEffectivePrices, remainingLumpDiscount, lumpNoteText } = parseRoomAndLumpDiscount(b);
+    const tbody = document.getElementById('modalPreviewBody');
+    tbody.innerHTML = '';
+
+    let sumRooms = 0;
+    b.rooms.forEach((room, i) => {
+      const netUnitPrice = roomEffectivePrices[room];
+      const lineTotal = netUnitPrice * b.nights;
+      sumRooms += lineTotal;
+      tbody.innerHTML += `
+        <tr>
+          <td>${i + 1}. ห้องพัก <strong>${room}</strong></td>
+          <td style="text-align:center;">${b.nights} คืน</td>
+          <td style="text-align:right;">
+            <input type="number" class="unit-price-input" data-room="${room}" data-nights="${b.nights}" value="${netUnitPrice}" disabled>
+          </td>
+          <td style="text-align:right; font-weight:600;">${lineTotal.toLocaleString('th-TH', { minimumFractionDigits: 2 })}</td>
+        </tr>
+      `;
+    });
+
+    if (remainingLumpDiscount > 0) {
+      tbody.innerHTML += `
+        <tr style="color:#d97706;">
+          <td colspan="3">หักส่วนลดพิเศษ ${lumpNoteText}</td>
+          <td style="text-align:right; font-weight:600;">-${remainingLumpDiscount.toLocaleString('th-TH', { minimumFractionDigits: 2 })}</td>
+        </tr>
+      `;
+    }
+
+    const grandTotal = Math.max(0, sumRooms - remainingLumpDiscount);
+    document.getElementById('modalPreviewGrandTotal').innerText = grandTotal.toLocaleString('th-TH', { minimumFractionDigits: 2 });
+    document.getElementById('printModal').style.display = 'flex';
+  }
+
+  function closePrintModal() { document.getElementById('printModal').style.display = 'none'; }
+  

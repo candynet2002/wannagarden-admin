@@ -635,13 +635,17 @@
   const SUB_DOMAIN = 'wannagarden-booking';
   const API_BASE_URL = 'https://' + SUB_DOMAIN + '.onrender.com';
 
-  let currentPin = '';
+  let currentPin = sessionStorage.getItem('wg_api_pin') || '';
   let allBookings = [];
   let selectedBookingIdx = null;
   let currentPrintDocType = 'receipt';
   let currentFilter = 'pending';
   let currentPayFilter = 'all';
-
+  
+window.addEventListener('DOMContentLoaded', () => {
+  if (currentPin) loadBookings();
+});
+  
   async function loadBookings() {
     const pin = currentPin || document.getElementById('pinInput').value.trim();
     if (!pin) return alert('กรุณากรอกรหัส PIN');

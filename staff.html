@@ -908,4 +908,154 @@
   }
 
   function closePrintModal() { document.getElementById('printModal').style.display = 'none'; }
+    async function confirmAndPrint() {
+    const b = allBookings[selectedBookingIdx];
+    const billDateVal = document.getElementById('modalBillDate').value;
+    if (!billDateVal) return alert('กรุณาระบุวันที่ออกเอกสาร');
+
+    const printBtn = document.getElementById('confirmPrintBtn');
+    const oldText = printBtn.innerText;
+    printBtn.innerText = '⏳ กำลังเตรียมเอกสาร...';
+    printBtn.disabled = true;
+
+    try {
+      let docNo = b.baseId;
+
+      if (currentPrintDocType === 'receipt') {
+        let finalBillNo = b.billNo ? b.billNo.trim() : '';
+        if (!finalBillNo) {
+          const res = await fetch(`${API_BASE_URL}/api/admin/issue-bill`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ pin: currentPin, rowNumbers: b.rowNumbers, billDate: billDateVal })
+          });
+          const result = await res.json();
+          if (!result.success) {
+            alert(result.message || 'ไม่สามารถออกเลขที่บิลได้');
+            return;
+          }
+          finalBillNo = result.billNo;
+          b.billNo = finalBillNo;
+        }
+        docNo = finalBillNo;
+
+        // พิมพ์ใบเสร็จเสร็จแล้ว นำรหัสนี้ออกจากสิทธิ์พิมพ์ใหม่ทันที (กันพิมพ์ซ้ำย้อนหลัง)
+        newlyActionedIds.delete(b.baseId);
+        const activeCard = document.querySelector(`.status-card.${currentFilter}`);
+        filterBookings(currentFilter, activeCard);
+      }
+
+      const billDateObj = new Date(billDateVal);
+      document.getElementById('pDocTitle').innerText = currentPrintDocType === 'receipt' ? 'ใบเสร็จรับเงิน' : 'ใบยืนยันการจองห้องพัก';
+      document.getElementById('pBillNo').innerText = docNo;
+      document.getElementById('pDate').innerText = `${billDateObj.getDate()}/${billDateObj.getMonth()+1}/${billDateObj.getFullYear()+543}`;
+      document.getElementById('pCustName').innerText = b.customerName;
+      document.getElementById('pAddress').innerText = b.address || '-';
+      document.getElementById('pTaxId').innerText = b.taxId || '-';
+
+      if (currentPrintDocType === 'receipt') {
+        document.getElementById('pCustPhoneWrap').style.display = 'none';
+        document.getElementById('pSignerLabel').innerText = 'ผู้รับเงิน';
+      } else {
+        document.getElementById('pCustPhoneWrap').style.display = 'inline';
+        document.getElementById('pCustPhone').innerText = b.phone;
+        document.getElementById('pSignerLabel').innerText = 'ผู้รับจอง / เจ้าหน้าที่';
+      }
+
+      const checkInDate = new Date(b.checkIn);
+      const checkOutDate = new Date(b.checkOut);
+      let stayText = '';
+      if (Number(b.nights) === 1) {
+        stayText = `เข้าพัก ${formatShortThaiDate(checkInDate)} ออก ${formatShortThaiDate(checkOutDate)} รวมพัก 1 คืน`;
+      } else {
+        const lastStayDate = new Date(checkOutDate);
+        lastStayDate.setDate(lastStayDate.getDate() - 1);
+        stayText = `เข้าพัก ${formatShortThaiDate(checkInDate)} ถึง ${formatShortThaiDate(lastStayDate)} ออก ${formatShortThaiDate(checkOutDate)} รวมพัก ${b.nights} คืน`;
+      }
+      if (currentPrintDocType === 'booking') {
+        stayText += ` | ชำระแล้ว ${b.paidAmount.toLocaleString()} บ. ค้างชำระ ${b.balanceDue.toLocaleString()} บ.`;
+      }
+      document.getElementById('pStayNote').innerText = stayText;
+
+      const inputs = document.querySelectorAll('#modalPreviewBody .unit-price-input');
+      const tbody = document.getElementById('pItemsBody');
+      tbody.innerHTML = '';
+
+      let rowCount = 0;
+      let sumRooms = 0;
+      const itemLabelPrefix = currentPrintDocType === 'receipt' ? 'ค่าห้องพัก' : 'จองห้องพัก';
+
+      inputs.forEach((inp, i) => {
+        const room = inp.dataset.room;
+        const nights = Number(inp.dataset.nights || 1);
+        const uPrice = Number(inp.value || 0);
+        const lineTotal = uPrice * nights;
+        sumRooms += lineTotal;
+        rowCount++;
+
+        tbody.innerHTML += `
+          <tr>
+            <td style="text-align:center;">${i + 1}</td>
+            <td>${itemLabelPrefix} ${room}</td>
+            <td style="text-align:center;">${nights}</td>
+            <td style="text-align:center;" class="nowrap">คืน</td>
+            <td style="text-align:right;" class="nowrap">${uPrice.toLocaleString('th-TH', { minimumFractionDigits: 2 })}</td>
+            <td style="text-align:right;" class="nowrap">${lineTotal.toLocaleString('th-TH', { minimumFractionDigits: 2 })}</td>
+          </tr>
+        `;
+      });
+
+      const { remainingLumpDiscount, lumpNoteText } = parseRoomAndLumpDiscount(b);
+      if (remainingLumpDiscount > 0) {
+        rowCount++;
+        tbody.innerHTML += `
+          <tr>
+            <td style="text-align:center;">-</td>
+            <td>หักส่วนลดพิเศษ ${lumpNoteText}</td>
+            <td style="text-align:center;">1</td>
+            <td style="text-align:center;" class="nowrap">รายการ</td>
+            <td style="text-align:right;" class="nowrap">-${remainingLumpDiscount.toLocaleString('th-TH', { minimumFractionDigits: 2 })}</td>
+            <td style="text-align:right;" class="nowrap">-${remainingLumpDiscount.toLocaleString('th-TH', { minimumFractionDigits: 2 })}</td>
+          </tr>
+        `;
+      }
+
+      const finalGrandTotal = Math.max(0, sumRooms - remainingLumpDiscount);
+      const currentBalanceDue = Math.max(0, finalGrandTotal - Number(b.paidAmount || 0));
+      const balanceBox = document.getElementById('pBalanceDueBox');
+
+      let totalRowsTarget = 15;
+      if (currentPrintDocType === 'booking' && currentBalanceDue > 0) {
+        balanceBox.style.display = 'flex';
+        document.getElementById('pBalanceDueAmount').innerText = `${currentBalanceDue.toLocaleString('th-TH', { minimumFractionDigits: 2 })} บาท`;
+        totalRowsTarget = 10;
+      } else {
+        balanceBox.style.display = 'none';
+      }
+
+      for (let emptyIdx = rowCount; emptyIdx < totalRowsTarget; emptyIdx++) {
+        tbody.innerHTML += `
+          <tr><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td></tr>
+        `;
+      }
+
+      document.getElementById('pItemsFoot').innerHTML = `
+        <tr>
+          <td colspan="4" style="text-align:center;font-weight:700;">${thaiBahtText(finalGrandTotal)}</td>
+          <td style="text-align:right;font-weight:700;" class="nowrap">รวมยอดเงิน</td>
+          <td style="text-align:right;font-weight:700;" class="nowrap">${finalGrandTotal.toLocaleString('th-TH', { minimumFractionDigits: 2 })}</td>
+        </tr>
+      `;
+
+      closePrintModal();
+      document.body.className = 'print-a5';
+      setTimeout(() => { window.print(); }, 150);
+
+    } catch (err) {
+      alert('เกิดข้อผิดพลาดในการเชื่อมต่อเซิร์ฟเวอร์');
+    } finally {
+      printBtn.innerText = oldText;
+      printBtn.disabled = false;
+    }
+  }
   

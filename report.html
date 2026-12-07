@@ -1,1 +1,479 @@
 
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ระบบรายงาน - Wanna Garden Resort</title>
+  <style>
+    body { font-family: 'Sarabun', sans-serif; background: #f1f5f9; color: #1e293b; margin: 0; padding: 15px; }
+    .container { max-width: 900px; margin: 0 auto; }
+    .card { background: #fff; border-radius: 12px; padding: 18px; box-shadow: 0 2px 10px rgba(0,0,0,0.06); margin-bottom: 16px; }
+    h2, h3 { margin-top: 0; color: #1e3a8a; }
+    .btn { padding: 8px 14px; border: none; border-radius: 8px; font-weight: 600; cursor: pointer; font-size: 13.5px; }
+    .btn-primary { background: #1e3a8a; color: #fff; }
+    .btn-print { background: #059669; color: #fff; }
+    .btn-back { background: #64748b; color: #fff; }
+    input[type="password"], input[type="date"], input[type="month"] {
+      padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 14px;
+    }
+    .role-badge { display: inline-block; padding: 4px 10px; border-radius: 20px; font-size: 12px; font-weight: 700; }
+    .role-Employee { background: #e0f2fe; color: #0369a1; }
+    .role-Admin { background: #fef3c7; color: #b45309; }
+    .role-CEO { background: #f3e8ff; color: #6d28d9; }
+
+    .check-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 10px; margin-top: 10px; }
+    .check-item { display: flex; align-items: center; gap: 8px; background: #f8fafc; border: 1px solid #e2e8f0; padding: 10px; border-radius: 8px; cursor: pointer; font-size: 14px; font-weight: 600; }
+    .check-item input[type="checkbox"] { width: 18px; height: 18px; accent-color: #1e3a8a; }
+
+    .sub-options { background: #fffbeb; border: 1px solid #fde68a; border-radius: 8px; padding: 12px; margin-top: 10px; }
+    .sub-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 8px; margin-top: 8px; }
+    .sub-item { display: flex; align-items: center; gap: 6px; font-size: 13px; cursor: pointer; }
+
+    table { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: 13px; }
+    th, td { border: 1px solid #cbd5e1; padding: 7px 8px; text-align: left; }
+    th { background: #f1f5f9; font-weight: 700; color: #0f172a; }
+    .text-right { text-align: right; }
+    .text-center { text-align: center; }
+    .report-block { margin-bottom: 24px; page-break-inside: avoid; }
+    .report-block h3 { border-left: 4px solid #1e3a8a; padding-left: 10px; margin-bottom: 8px; font-size: 16px; }
+
+    @media print {
+      body { background: #fff; padding: 0; }
+      .no-print { display: none !important; }
+      .card { box-shadow: none; padding: 0; margin: 0; }
+      @page { size: A4 portrait; margin: 12mm; }
+    }
+  </style>
+</head>
+<body>
+<div class="container">
+
+  <!-- หน้าจอยืนยันรหัสผ่านเข้าสู่ระบบรายงาน -->
+  <div id="loginBox" class="card" style="max-width:400px; margin: 40px auto; text-align:center;">
+    <h2>🔐 เข้าสู่ระบบรายงาน</h2>
+    <p style="font-size:13.5px; color:#64748b;">กรุณากรอกรหัส PIN (Employee / Admin / CEO)</p>
+    <input type="password" id="repPinInput" placeholder="กรอกรหัส PIN" style="width:80%; text-align:center; margin-bottom:12px;">
+    <br>
+    <button type="button" class="btn btn-primary" id="repLoginBtn" style="width:85%;" onclick="loginReport()">เข้าดูรายงาน</button>
+    <div style="margin-top:12px;">
+      <button type="button" class="btn btn-back" style="font-size:12px;" onclick="window.location.href='index.html'">⬅ กลับหน้าหลักแอดมิน</button>
+    </div>
+  </div>
+
+  <!-- หน้าจอหลักของรายงาน -->
+  <div id="mainReportSection" style="display:none;">
+    <div class="card no-print">
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+        <div>
+          <h2 style="margin:0;">📊 ระบบรายงาน Wanna Garden Resort</h2>
+          <div style="margin-top:4px; font-size:13px;">สถานะผู้ใช้งาน: <span id="userRoleBadge" class="role-badge"></span></div>
+        </div>
+        <div style="display:flex; gap:8px;">
+          <button type="button" class="btn btn-back" onclick="window.location.href='index.html'">⬅ กลับหน้าหลัก</button>
+          <button type="button" class="btn btn-print" onclick="window.print()">🖨️ พิมพ์รายงาน (A4)</button>
+        </div>
+      </div>
+
+      <hr style="border:none; border-top:1px solid #e2e8f0; margin:14px 0;">
+
+      <!-- ตัวเลือกวันที่และเดือน -->
+      <div style="display:flex; gap:16px; flex-wrap:wrap; align-items:center; margin-bottom:12px;">
+        <div>
+          <label style="font-size:13px; font-weight:700;">📅 วันที่อ้างอิง (รายงานรายวัน):</label>
+          <input type="date" id="targetDate" onchange="generateSelectedReports()">
+        </div>
+        <div id="monthPickerBox" style="display:none;">
+          <label style="font-size:13px; font-weight:700;">🗓️ เดือนที่อ้างอิง (รายงานผู้บริหาร):</label>
+          <input type="month" id="targetMonth" onchange="generateSelectedReports()">
+        </div>
+      </div>
+
+      <!-- กลุ่มที่ 1: รายงานสำหรับ Employee, Admin และ CEO -->
+      <div style="font-weight:700; color:#0f172a; font-size:14px;">เลือกหัวข้อรายงานที่ต้องการแสดงผล (ระดับปฏิบัติการ):</div>
+      <div class="check-grid">
+        <label class="check-item"><input type="checkbox" id="chkCheckInToday" checked onchange="generateSelectedReports()"> 1. รายงานผู้เข้าพักวันนี้</label>
+        <label class="check-item"><input type="checkbox" id="chkStayOverToday" checked onchange="generateSelectedReports()"> 2. รายงานผู้ยังพักต่อในวันนี้</label>
+        <label class="check-item"><input type="checkbox" id="chkCheckOutToday" checked onchange="generateSelectedReports()"> 3. รายงานผู้เช็คเอ้าท์วันนี้</label>
+        <label class="check-item"><input type="checkbox" id="chkStayingUnpaid" checked onchange="generateSelectedReports()"> 4. รายงานคนยังพักอยู่และมีสถานะค้างชำระ</label>
+      </div>
+
+      <!-- กลุ่มที่ 2: รายงานเฉพาะ Admin และ CEO -->
+      <div id="execOptionsSection" style="display:none; margin-top:16px; padding-top:14px; border-top:2px dashed #cbd5e1;">
+        <div style="font-weight:700; color:#6d28d9; font-size:14px;">👑 ตัวเลือกรายงานเพิ่มเติม (เฉพาะ Admin และ CEO):</div>
+        <div class="check-grid">
+          <label class="check-item"><input type="checkbox" id="chkMonthlyPaid" onchange="generateSelectedReports()"> 5. รายได้ที่ชำระแล้ว ตลอดทั้งเดือน</label>
+          <label class="check-item"><input type="checkbox" id="chkRoomUsageDays" onchange="generateSelectedReports()"> 6. ห้องที่ใช้ในเดือนนี้ แต่ละห้องถูกใช้กี่วัน</label>
+          <label class="check-item"><input type="checkbox" id="chkRoomMonthlyRev" onchange="generateSelectedReports()"> 7. รายได้แต่ละห้องในเดือนนั้น</label>
+          <label class="check-item"><input type="checkbox" id="chkMonthlyGuests" onchange="toggleGuestColumnsBox()"> 8. รายงานผู้เข้าพักรายเดือน (เลือกคอลัมน์ได้)</label>
+        </div>
+
+        <!-- ตัวเลือกย่อยของข้อ 8: รายงานผู้เข้าพักรายเดือน -->
+        <div id="guestColumnsBox" class="sub-options" style="display:none;">
+          <div style="font-weight:700; font-size:13px; color:#92400e;">เลือกข้อมูลที่ต้องการแสดงในรายงานผู้เข้าพักรายเดือน:</div>
+          <div class="sub-grid">
+            <label class="sub-item"><input type="checkbox" class="g-col" value="checkIn" checked onchange="generateSelectedReports()"> วันที่เข้าพัก</label>
+            <label class="sub-item"><input type="checkbox" class="g-col" value="rooms" checked onchange="generateSelectedReports()"> ห้องที่พัก</label>
+            <label class="sub-item"><input type="checkbox" class="g-col" value="firstName" checked onchange="generateSelectedReports()"> ชื่อ</label>
+            <label class="sub-item"><input type="checkbox" class="g-col" value="lastName" checked onchange="generateSelectedReports()"> นามสกุล</label>
+            <label class="sub-item"><input type="checkbox" class="g-col" value="phone" checked onchange="generateSelectedReports()"> เบอร์โทร</label>
+            <label class="sub-item"><input type="checkbox" class="g-col" value="address" onchange="generateSelectedReports()"> ที่อยู่</label>
+            <label class="sub-item"><input type="checkbox" class="g-col" value="taxId" checked onchange="generateSelectedReports()"> เลขประจำตัว/เลขผู้เสียภาษี</label>
+            <label class="sub-item"><input type="checkbox" class="g-col" value="nights" checked onchange="generateSelectedReports()"> จำนวนวันที่พัก</label>
+            <label class="sub-item"><input type="checkbox" class="g-col" value="dateRange" onchange="generateSelectedReports()"> พักวันที่ .. ถึง ..</label>
+            <label class="sub-item"><input type="checkbox" class="g-col" value="checkOut" checked onchange="generateSelectedReports()"> ออกวันที่..</label>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- พื้นที่แสดงผลรายงานทั้งหมด -->
+    <div class="card" id="reportOutputCard">
+      <div style="text-align:center; border-bottom:2px solid #1e3a8a; padding-bottom:10px; margin-bottom:16px;">
+        <h2 style="margin:0;">รายงานสรุปการดำเนินงาน - Wanna Garden Resort</h2>
+        <div id="reportHeaderMeta" style="font-size:13px; color:#475569; margin-top:4px;"></div>
+      </div>
+      <div id="reportResultsContainer"></div>
+      <div style="margin-top:24px; display:flex; justify-content:space-between; font-size:12.5px; color:#475569;">
+        <div>พิมพ์รายงานเมื่อ: <span id="printTimestamp"></span></div>
+        <div>ลงชื่อผู้จัดทำ/ตรวจสอบ: ___________________________</div>
+      </div>
+    </div>
+  </div>
+
+</div>
+<script>
+  const SUB_DOMAIN = 'wannagarden-booking';
+  const API_BASE_URL = 'https://' + SUB_DOMAIN + '.onrender.com';
+
+  let currentPin = '';
+  let currentRole = '';
+  let allBookings = [];
+  const ALL_ROOMS = ['D1', 'D2', 'D3', 'D4', 'D5', 'V1', 'V2', 'V3', 'V4', 'V5', 'V6', 'VIP'];
+
+  function getRoomStdPrice(roomName) {
+    const r = String(roomName || '').trim().toUpperCase();
+    if (r.includes('ที่นอนเสริม')) return 0;
+    if (r === 'VIP') return 1000;
+    if (['D1', 'D2', 'D3', 'D4', 'D5'].includes(r)) return 450;
+    return 550;
+  }
+
+  function toCleanNum(val) {
+    if (typeof val === 'number') return val;
+    return Number(String(val || 0).replace(/,/g, '').trim()) || 0;
+  }
+
+  function formatThaiDate(dateStr) {
+    if (!dateStr) return '-';
+    const parts = String(dateStr).split('-');
+    if (parts.length !== 3) return dateStr;
+    return `${parts[2]}/${parts[1]}/${Number(parts[0]) + 543}`;
+  }
+
+  window.addEventListener('DOMContentLoaded', () => {
+    const now = new Date();
+    const yyyy = now.getFullYear();
+    const mm = String(now.getMonth() + 1).padStart(2, '0');
+    const dd = String(now.getDate()).padStart(2, '0');
+    document.getElementById('targetDate').value = `${yyyy}-${mm}-${dd}`;
+    document.getElementById('targetMonth').value = `${yyyy}-${mm}`;
+
+    const pinFromUrl = new URLSearchParams(window.location.search).get('pin');
+    if (pinFromUrl) {
+      document.getElementById('repPinInput').value = pinFromUrl;
+      loginReport();
+    }
+  });
+
+  async function loginReport() {
+    const pin = document.getElementById('repPinInput').value.trim();
+    if (!pin) return alert('กรุณากรอกรหัส PIN');
+
+    const btn = document.getElementById('repLoginBtn');
+    const oldText = btn.innerText;
+    btn.innerText = '⏳ กำลังตรวจสอบสิทธิ์...';
+    btn.disabled = true;
+
+    try {
+      const res = await fetch(`${API_BASE_URL}/api/admin/report`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ pin })
+      });
+      const result = await res.json();
+      if (!result.success) return alert(result.message || 'รหัส PIN ไม่ถูกต้อง');
+
+      currentPin = pin;
+      currentRole = result.role;
+      allBookings = result.bookings || [];
+
+      document.getElementById('loginBox').style.display = 'none';
+      document.getElementById('mainReportSection').style.display = 'block';
+
+      const badge = document.getElementById('userRoleBadge');
+      badge.innerText = currentRole;
+      badge.className = `role-badge role-${currentRole}`;
+
+      const isExec = (currentRole === 'Admin' || currentRole === 'CEO');
+      document.getElementById('monthPickerBox').style.display = isExec ? 'block' : 'none';
+      document.getElementById('execOptionsSection').style.display = isExec ? 'block' : 'none';
+
+      generateSelectedReports();
+    } catch (e) {
+      alert('ไม่สามารถเชื่อมต่อเซิร์ฟเวอร์ได้: ' + e.message);
+    } finally {
+      btn.innerText = oldText;
+      btn.disabled = false;
+    }
+  }
+
+  function toggleGuestColumnsBox() {
+    const isChecked = document.getElementById('chkMonthlyGuests').checked;
+    document.getElementById('guestColumnsBox').style.display = isChecked ? 'block' : 'none';
+    generateSelectedReports();
+  }
+
+  function getNetAndBalance(b) {
+    const total = toCleanNum(b.totalPrice);
+    const disc = toCleanNum(b.discount);
+    const net = Math.max(0, total - disc);
+    const paid = toCleanNum(b.paidAmount);
+    const balance = Math.max(0, net - paid);
+    return { total, disc, net, paid, balance };
+  }
+
+  function generateSelectedReports() {
+    const targetDate = document.getElementById('targetDate').value;
+    const targetMonth = document.getElementById('targetMonth').value;
+    const container = document.getElementById('reportResultsContainer');
+    container.innerHTML = '';
+
+    const activeBookings = allBookings.filter(b => b.status === 'confirmed' || b.status === 'pending');
+
+    document.getElementById('reportHeaderMeta').innerHTML = `
+      วันที่อ้างอิง: <strong>${formatThaiDate(targetDate)}</strong>
+      ${(currentRole === 'Admin' || currentRole === 'CEO') ? ` | เดือน: <strong>${targetMonth}</strong>` : ''}
+      | ผู้เรียกดู: <strong>${currentRole}</strong>
+    `;
+    document.getElementById('printTimestamp').innerText = new Date().toLocaleString('th-TH');
+
+    let hasAnyReport = false;
+
+    if (document.getElementById('chkCheckInToday').checked) {
+      hasAnyReport = true;
+      const list = activeBookings.filter(b => b.checkIn === targetDate);
+      container.innerHTML += buildDailyTableHtml(`1. รายงานผู้เข้าพักวันนี้ (${formatThaiDate(targetDate)})`, list, 'ไม่มีรายการผู้เข้าพักใหม่ในวันนี้');
+    }
+
+    if (document.getElementById('chkStayOverToday').checked) {
+      hasAnyReport = true;
+      const list = activeBookings.filter(b => b.checkIn < targetDate && b.checkOut > targetDate);
+      container.innerHTML += buildDailyTableHtml(`2. รายงานผู้ยังพักต่อในวันนี้ (${formatThaiDate(targetDate)})`, list, 'ไม่มีรายการผู้พักต่อในวันนี้');
+    }
+
+    if (document.getElementById('chkCheckOutToday').checked) {
+      hasAnyReport = true;
+      const list = activeBookings.filter(b => b.checkOut === targetDate);
+      container.innerHTML += buildDailyTableHtml(`3. รายงานผู้เช็คเอ้าท์วันนี้ (${formatThaiDate(targetDate)})`, list, 'ไม่มีรายการผู้เช็คเอ้าท์ในวันนี้');
+    }
+
+    if (document.getElementById('chkStayingUnpaid').checked) {
+      hasAnyReport = true;
+      const list = activeBookings.filter(b => {
+        const { balance } = getNetAndBalance(b);
+        return b.checkIn <= targetDate && b.checkOut >= targetDate && balance > 0;
+      });
+      container.innerHTML += buildDailyTableHtml(`4. รายงานคนยังพักอยู่และมีสถานะค้างชำระ (${formatThaiDate(targetDate)})`, list, 'ไม่พบผู้เข้าพักที่ค้างชำระในขณะนี้');
+    }
+    if (currentRole === 'Admin' || currentRole === 'CEO') {
+      const monthStart = `${targetMonth}-01`;
+      const [yStr, mStr] = targetMonth.split('-');
+      const daysInMonth = new Date(Number(yStr), Number(mStr), 0).getDate();
+      const monthEnd = `${targetMonth}-${String(daysInMonth).padStart(2, '0')}`;
+      const confirmedMonthly = allBookings.filter(b => b.status === 'confirmed' && b.checkIn <= monthEnd && b.checkOut > monthStart);
+
+      if (document.getElementById('chkMonthlyPaid').checked) {
+        hasAnyReport = true;
+        const paidList = allBookings.filter(b => b.status === 'confirmed' && String(b.checkIn).startsWith(targetMonth));
+        let sumNet = 0, sumPaid = 0, sumBal = 0, rowsHtml = '';
+
+        paidList.forEach((b, idx) => {
+          const { net, paid, balance } = getNetAndBalance(b);
+          sumNet += net; sumPaid += paid; sumBal += balance;
+          rowsHtml += `<tr>
+            <td class="text-center">${idx + 1}</td>
+            <td>${b.baseId}${b.billNo ? `<br><small>(${b.billNo})</small>` : ''}</td>
+            <td>${formatThaiDate(b.checkIn)}</td><td>${b.customerName}</td><td>${b.rooms.join(', ')}</td>
+            <td class="text-right">${net.toLocaleString()}</td>
+            <td class="text-right" style="color:#15803d;font-weight:700;">${paid.toLocaleString()}</td>
+            <td class="text-right" style="color:${balance > 0 ? '#dc2626' : '#64748b'};">${balance.toLocaleString()}</td>
+          </tr>`;
+        });
+
+        container.innerHTML += `<div class="report-block">
+          <h3>5. รายได้ที่ชำระแล้ว ตลอดทั้งเดือน (${targetMonth})</h3>
+          <table><thead><tr>
+            <th class="text-center" style="width:35px;">#</th><th>รหัสจอง/บิล</th><th>วันที่เข้าพัก</th><th>ชื่อลูกค้า</th><th>ห้องพัก</th>
+            <th class="text-right">ยอดสุทธิ</th><th class="text-right">ชำระแล้ว</th><th class="text-right">ค้างชำระ</th>
+          </tr></thead>
+          <tbody>${rowsHtml || `<tr><td colspan="8" class="text-center">ไม่มีข้อมูลในเดือนนี้</td></tr>`}</tbody>
+          <tfoot><tr style="background:#f8fafc;font-weight:700;">
+            <td colspan="5" class="text-right">รวม (${paidList.length} รายการ):</td>
+            <td class="text-right">${sumNet.toLocaleString()}</td>
+            <td class="text-right" style="color:#15803d;">${sumPaid.toLocaleString()}</td>
+            <td class="text-right" style="color:#dc2626;">${sumBal.toLocaleString()}</td>
+          </tr></tfoot></table></div>`;
+      }
+
+      const roomStats = {};
+      ALL_ROOMS.forEach(r => { roomStats[r] = { days: 0, revenue: 0 }; });
+      const mStartObj = new Date(monthStart + 'T00:00:00');
+      const mNextObj = new Date(Number(yStr), Number(mStr), 1);
+
+      confirmedMonthly.forEach(b => {
+        const bIn = new Date(b.checkIn + 'T00:00:00'), bOut = new Date(b.checkOut + 'T00:00:00');
+        const overlapStart = bIn > mStartObj ? bIn : mStartObj;
+        const overlapEnd = bOut < mNextObj ? bOut : mNextObj;
+        const overlapNights = Math.max(0, Math.round((overlapEnd - overlapStart) / 86400000));
+        if (overlapNights <= 0) return;
+
+        const { net } = getNetAndBalance(b);
+        const netPerNight = net / Math.max(1, Number(b.nights || 1));
+        const roomItems = b.rooms.filter(r => !r.includes('ที่นอนเสริม'));
+        let stdSum = 0;
+        roomItems.forEach(r => { stdSum += getRoomStdPrice(r); });
+
+        roomItems.forEach(r => {
+          const rKey = r.trim().toUpperCase();
+          if (roomStats[rKey]) {
+            roomStats[rKey].days += overlapNights;
+            const ratio = stdSum > 0 ? (getRoomStdPrice(r) / stdSum) : (1 / Math.max(1, roomItems.length));
+            roomStats[rKey].revenue += Math.round(netPerNight * ratio * overlapNights);
+          }
+        });
+      });
+      if (document.getElementById('chkRoomUsageDays').checked) {
+        hasAnyReport = true;
+        let totalDays = 0, rRows = '';
+        ALL_ROOMS.forEach((rId, idx) => {
+          const dUsed = roomStats[rId].days;
+          totalDays += dUsed;
+          rRows += `<tr>
+            <td class="text-center">${idx + 1}</td><td><strong>ห้อง ${rId}</strong></td>
+            <td class="text-center">${daysInMonth} วัน</td>
+            <td class="text-center" style="font-weight:700;color:#1e3a8a;">${dUsed} วัน</td>
+            <td class="text-right">${((dUsed / daysInMonth) * 100).toFixed(1)}%</td>
+          </tr>`;
+        });
+        container.innerHTML += `<div class="report-block">
+          <h3>6. ห้องที่ใช้ในเดือนนี้ แต่ละห้องถูกใช้กี่วัน (${targetMonth})</h3>
+          <table><thead><tr>
+            <th class="text-center" style="width:35px;">#</th><th>ห้องพัก</th>
+            <th class="text-center">วันในเดือน</th><th class="text-center">วันที่ถูกใช้</th><th class="text-right">อัตราเข้าพัก</th>
+          </tr></thead><tbody>${rRows}</tbody>
+          <tfoot><tr style="background:#f8fafc;font-weight:700;">
+            <td colspan="3" class="text-right">รวมทั้งหมด:</td>
+            <td class="text-center">${totalDays} คืน</td>
+            <td class="text-right">${((totalDays / (daysInMonth * ALL_ROOMS.length)) * 100).toFixed(1)}%</td>
+          </tr></tfoot></table></div>`;
+      }
+
+      if (document.getElementById('chkRoomMonthlyRev').checked) {
+        hasAnyReport = true;
+        let totalRev = 0, revRows = '';
+        ALL_ROOMS.forEach((rId, idx) => {
+          const rev = roomStats[rId].revenue;
+          totalRev += rev;
+          revRows += `<tr>
+            <td class="text-center">${idx + 1}</td><td><strong>ห้อง ${rId}</strong></td>
+            <td class="text-center">${roomStats[rId].days} คืน</td>
+            <td class="text-right" style="font-weight:700;color:#15803d;">${rev.toLocaleString()} บาท</td>
+          </tr>`;
+        });
+        container.innerHTML += `<div class="report-block">
+          <h3>7. รายได้แต่ละห้องในเดือน (${targetMonth})</h3>
+          <table><thead><tr>
+            <th class="text-center" style="width:35px;">#</th><th>ห้องพัก</th>
+            <th class="text-center">จำนวนคืน</th><th class="text-right">รายได้รวม (บาท)</th>
+          </tr></thead><tbody>${revRows}</tbody>
+          <tfoot><tr style="background:#f8fafc;font-weight:700;">
+            <td colspan="3" class="text-right">รวมรายได้ค่าห้องพักทั้งหมด:</td>
+            <td class="text-right" style="color:#15803d;">${totalRev.toLocaleString()} บาท</td>
+          </tr></tfoot></table></div>`;
+      }
+      if (document.getElementById('chkMonthlyGuests').checked) {
+        hasAnyReport = true;
+        const selectedCols = Array.from(document.querySelectorAll('.g-col:checked')).map(cb => cb.value);
+        const monthlyGuests = allBookings.filter(b => b.status === 'confirmed' && String(b.checkIn).startsWith(targetMonth));
+        const headers = {
+          checkIn: 'วันที่เข้าพัก', rooms: 'ห้องที่พัก', firstName: 'ชื่อ', lastName: 'นามสกุล',
+          phone: 'เบอร์โทร', address: 'ที่อยู่', taxId: 'เลขประจำตัว/ผู้เสียภาษี',
+          nights: 'จำนวนวัน', dateRange: 'พักวันที่ .. ถึง ..', checkOut: 'ออกวันที่'
+        };
+
+        let thHtml = `<th class="text-center" style="width:35px;">#</th>`;
+        selectedCols.forEach(c => { thHtml += `<th>${headers[c]}</th>`; });
+
+        let tbHtml = '';
+        monthlyGuests.forEach((b, idx) => {
+          const parts = String(b.customerName || '').trim().split(/\s+/);
+          const fName = parts[0] || '-';
+          const lName = parts.length > 1 ? parts.slice(1).join(' ') : '-';
+          tbHtml += `<tr><td class="text-center">${idx + 1}</td>`;
+          selectedCols.forEach(c => {
+            if (c === 'checkIn') tbHtml += `<td>${formatThaiDate(b.checkIn)}</td>`;
+            else if (c === 'rooms') tbHtml += `<td>${b.rooms.join(', ')}</td>`;
+            else if (c === 'firstName') tbHtml += `<td>${fName}</td>`;
+            else if (c === 'lastName') tbHtml += `<td>${lName}</td>`;
+            else if (c === 'phone') tbHtml += `<td>${b.phone || '-'}</td>`;
+            else if (c === 'address') tbHtml += `<td>${b.address || '-'}</td>`;
+            else if (c === 'taxId') tbHtml += `<td>${b.taxId || '-'}</td>`;
+            else if (c === 'nights') tbHtml += `<td class="text-center">${b.nights} คืน</td>`;
+            else if (c === 'dateRange') tbHtml += `<td>${formatThaiDate(b.checkIn)} - ${formatThaiDate(b.checkOut)}</td>`;
+            else if (c === 'checkOut') tbHtml += `<td>${formatThaiDate(b.checkOut)}</td>`;
+          });
+          tbHtml += `</tr>`;
+        });
+
+        container.innerHTML += `<div class="report-block">
+          <h3>8. รายงานผู้เข้าพักรายเดือน (${targetMonth}) - ${monthlyGuests.length} รายการ</h3>
+          <table><thead><tr>${thHtml}</tr></thead>
+          <tbody>${tbHtml || `<tr><td colspan="${selectedCols.length + 1}" class="text-center">ไม่มีข้อมูลผู้เข้าพักในเดือนนี้</td></tr>`}</tbody>
+          </table></div>`;
+      }
+    }
+
+    if (!hasAnyReport) {
+      container.innerHTML = `<div style="text-align:center;padding:30px;color:#64748b;">กรุณาติ๊กเลือกหัวข้อรายงานด้านบน</div>`;
+    }
+  }
+
+  function buildDailyTableHtml(title, list, emptyMsg) {
+    let sumBal = 0, rowsHtml = '';
+    list.forEach((b, idx) => {
+      const { balance } = getNetAndBalance(b);
+      sumBal += balance;
+      rowsHtml += `<tr>
+        <td class="text-center">${idx + 1}</td><td><strong>${b.rooms.join(', ')}</strong></td>
+        <td>${b.customerName} <small>(${b.phone})</small></td>
+        <td>${formatThaiDate(b.checkIn)} - ${formatThaiDate(b.checkOut)} (${b.nights} คืน)</td>
+        <td class="text-center">${b.status === 'confirmed' ? 'ยืนยันแล้ว' : 'รออนุมัติ'}</td>
+        <td class="text-right" style="font-weight:700;color:${balance > 0 ? '#dc2626' : '#15803d'};">
+          ${balance > 0 ? `ค้าง ${balance.toLocaleString()} บ.` : 'ชำระครบแล้ว'}
+        </td></tr>`;
+    });
+
+    return `<div class="report-block"><h3>${title} (${list.length} รายการ)</h3>
+      <table><thead><tr>
+        <th class="text-center" style="width:35px;">#</th><th>ห้องพัก</th><th>ผู้เข้าพัก / เบอร์โทร</th>
+        <th>ช่วงวันเข้าพัก</th><th class="text-center">สถานะจอง</th><th class="text-right">การชำระเงิน</th>
+      </tr></thead><tbody>${rowsHtml || `<tr><td colspan="6" class="text-center" style="color:#64748b;">${emptyMsg}</td></tr>`}</tbody>
+      ${list.length > 0 ? `<tfoot><tr style="background:#f8fafc;font-weight:700;">
+        <td colspan="5" class="text-right">รวมยอดค้างชำระ:</td>
+        <td class="text-right" style="color:${sumBal > 0 ? '#dc2626' : '#15803d'};">${sumBal.toLocaleString()} บาท</td>
+      </tr></tfoot>` : ''}</table></div>`;
+  }
+</script>
+</body>
+</html>

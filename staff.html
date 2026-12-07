@@ -534,3 +534,110 @@
     const paid = toCleanNumber(b.paidAmount);
     return Math.max(0, netPrice - paid) <= 0 ? 'paid' : 'unpaid_or_deposit';
   }
+  function filterBookings(statusType, element) {
+    currentFilter = statusType;
+    document.querySelectorAll('.status-card').forEach(card => card.classList.remove('active'));
+    if (element) element.classList.add('active');
+
+    const paySection = document.getElementById('payFilterSection');
+    paySection.style.display = statusType === 'cancelled' ? 'none' : 'block';
+    applyCombinedFilters();
+  }
+
+  function filterPayment(payType, element) {
+    currentPayFilter = payType;
+    document.querySelectorAll('.pay-pill').forEach(pill => pill.classList.remove('active'));
+    if (element) element.classList.add('active');
+    applyCombinedFilters();
+  }
+
+  function applyCombinedFilters() {
+    const mapped = allBookings.map((b, index) => ({ ...b, originalIdx: index }));
+    let list = mapped;
+
+    if (currentFilter === 'pending') list = list.filter(b => b.status === 'pending');
+    else if (currentFilter === 'confirmed') list = list.filter(b => b.status === 'confirmed');
+    else if (currentFilter === 'cancelled') list = list.filter(b => b.status === 'cancelled');
+
+    if (currentFilter !== 'cancelled' && currentPayFilter !== 'all') {
+      list = list.filter(b => getPaymentCategory(b) === currentPayFilter);
+    }
+
+    // ซ่อนยอดรับรวมและยอดค้างรวมของร้าน (แสดงเฉพาะจำนวนรายการ)
+    const banner = document.getElementById('paySummaryBanner');
+    if (banner) {
+      banner.innerHTML = `
+        <span>พบรายการทั้งหมด <strong>${list.length}</strong> รายการ</span>
+        <span style="color:#64748b; font-size:12px;">สิทธิ์พนักงาน: แสดงเฉพาะสถานะห้องพัก</span>
+      `;
+    }
+    renderBookingList(list);
+  }
+
+  function renderBookingList(list) {
+    const listDiv = document.getElementById('bookingList');
+    listDiv.innerHTML = '';
+
+    if (list.length === 0) {
+      listDiv.innerHTML = `<div style="text-align:center; padding:30px 15px; background:#fff; border-radius:12px; color:#64748b; font-size:14px;">ไม่มีรายการในหมวดหมู่นี้</div>`;
+      return;
+    }
+
+    list.forEach((b) => {
+      const idx = b.originalIdx;
+      const discount = Number(b.discount || 0);
+      const netPrice = Math.max(0, Number(b.totalPrice || 0) - discount);
+      const paid = Number(b.paidAmount || 0);
+      const balance = Math.max(0, netPrice - paid);
+
+      const statusText = b.status === 'pending' ? 'รออนุมัติ' : (b.status === 'confirmed' ? 'ยืนยันแล้ว' : 'ยกเลิก');
+      const slipBtn = (b.slipUrl && b.slipUrl !== 'ไม่มีสลิป') ? `<a href="${b.slipUrl}" target="_blank" class="btn btn-slip">🧾 ดูสลิป</a>` : '';
+
+      let payBadgeHtml = '';
+      if (b.status !== 'cancelled') {
+        if (balance === 0) {
+          payBadgeHtml = `<span class="pay-badge paid">🟢 ชำระครบแล้ว</span>`;
+        } else if (paid > 0) {
+          payBadgeHtml = `<span class="pay-badge deposit">🔴 ค้างชำระ ${balance.toLocaleString()} บ.</span>`;
+        } else {
+          payBadgeHtml = `<span class="pay-badge unpaid">🔴 ค้างชำระเต็มจำนวน ${balance.toLocaleString()} บ.</span>`;
+        }
+      }
+
+      const addPayBtn = (b.status === 'confirmed' && balance > 0)
+        ? `<button class="btn" style="background:#f59e0b; color:#fff;" onclick="openAddPayModal(${idx})">💰 รับชำระเพิ่ม</button>`
+        : '';
+
+      const addExtraBtn = (b.status !== 'cancelled')
+        ? `<button class="btn" style="background:#7c3aed; color:#fff;" onclick="openAddExtraModal(${idx})">➕ เพิ่มห้อง/ที่นอนเสริม</button>`
+        : '';
+
+      // พิมพ์ได้เฉพาะบิลที่เพิ่งทำรายการใหม่ในรอบนี้เท่านั้น (ซ่อนปุ่มพิมพ์บิลเก่าทั้งหมด)
+      const canPrintNow = newlyActionedIds.has(b.baseId);
+      const printButtonsHtml = canPrintNow ? `
+        <button class="btn btn-booking-print" onclick="openPrintModal(${idx}, 'booking')">📄 ใบจอง</button>
+        <button class="btn btn-print" onclick="openPrintModal(${idx}, 'receipt')">🖨️ ใบเสร็จ</button>
+      ` : '';
+
+      listDiv.innerHTML += `
+        <div class="booking-item ${b.status}">
+          <div style="display:flex;justify-content:space-between;align-items:center;">
+            <strong>รหัส: ${b.baseId} | ห้อง: ${b.rooms.join(', ')}</strong>
+            <span class="badge ${b.status}">${statusText}</span>
+          </div>
+          <div>${payBadgeHtml}</div>
+          <div style="font-size:13px;margin-top:6px;line-height:1.5;">
+            ผู้จอง: <strong>${b.customerName}</strong> (${b.phone})<br>
+            เข้าพัก: ${b.checkIn} ถึง ${b.checkOut} (${b.nights} คืน)
+          </div>
+          <div>
+            ${slipBtn}
+            ${addPayBtn}
+            ${addExtraBtn}
+            ${b.status === 'pending' ? `<button class="btn btn-confirm" onclick="openApproveModal(${idx})">✅ อนุมัติ</button>` : ''}
+            ${printButtonsHtml}
+          </div>
+        </div>
+      `;
+    });
+  }

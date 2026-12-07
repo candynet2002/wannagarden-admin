@@ -1,1 +1,11 @@
 
+<button onclick="logoutSystem()" style="background:#dc3545; color:white; border:none; padding:8px 14px; border-radius:8px; cursor:pointer;">
+    ออกจากระบบ
+</button>
+
+<script>
+    function logoutSystem() {
+        sessionStorage.clear();
+        window.location.replace("login.html");
+    }
+</script>

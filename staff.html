@@ -641,3 +641,146 @@
       `;
     });
   }
+  // =========================================================
+  // ระบบรับชำระเงินเพิ่ม / ปิดยอดค้างชำระ
+  // =========================================================
+  let addPayBookingIdx = null;
+  function openAddPayModal(idx) {
+    addPayBookingIdx = idx;
+    const b = allBookings[idx];
+    const netPrice = Math.max(0, Number(b.totalPrice || 0) - Number(b.discount || 0));
+    const paid = Number(b.paidAmount || 0);
+    const balance = Math.max(0, netPrice - paid);
+
+    document.getElementById('addPayCustInfo').innerHTML = `รหัส <strong>${b.baseId}</strong> | คุณ <strong>${b.customerName}</strong> (ห้อง ${b.rooms.join(', ')})`;
+    document.getElementById('addPaySummary').innerHTML = `
+      ยอดสุทธิทั้งหมด: <strong>${netPrice.toLocaleString()}</strong> บ.<br>
+      ชำระมาแล้ว: <strong style="color:#16a34a;">${paid.toLocaleString()}</strong> บ.<br>
+      ยอดค้างชำระปัจจุบัน: <strong style="color:#ef4444; font-size:15px;">${balance.toLocaleString()}</strong> บ.
+    `;
+    document.getElementById('addPayInput').value = balance;
+    document.getElementById('addPayModal').style.display = 'flex';
+  }
+
+  function closeAddPayModal() { document.getElementById('addPayModal').style.display = 'none'; }
+
+  function setAddPayFullBalance() {
+    const b = allBookings[addPayBookingIdx];
+    const netPrice = Math.max(0, Number(b.totalPrice || 0) - Number(b.discount || 0));
+    const balance = Math.max(0, netPrice - Number(b.paidAmount || 0));
+    document.getElementById('addPayInput').value = balance;
+  }
+
+  async function submitAddPayModal() {
+    const b = allBookings[addPayBookingIdx];
+    const extraPaid = Number(document.getElementById('addPayInput').value || 0);
+    if (extraPaid <= 0) return alert('กรุณาระบุยอดเงินที่รับเพิ่ม');
+
+    const newTotalPaid = Number(b.paidAmount || 0) + extraPaid;
+    const btn = document.getElementById('addPaySubmitBtn');
+    const oldText = btn.innerText;
+    btn.innerText = '⏳ กำลังบันทึก...';
+    btn.disabled = true;
+
+    try {
+      newlyActionedIds.add(b.baseId);
+      await updateStatus(b.rowNumbers, 'confirmed', newTotalPaid, Number(b.discount || 0), b.discountNote || '');
+      closeAddPayModal();
+    } finally {
+      btn.innerText = oldText;
+      btn.disabled = false;
+    }
+  }
+
+  // =========================================================
+  // ระบบอนุมัติการจอง (ล็อกเพดาน Staff: รายห้อง <= 50 บ., ท้ายบิล <= 200 บ.)
+  // =========================================================
+  function openApproveModal(idx) {
+    selectedBookingIdx = idx;
+    const b = allBookings[idx];
+    document.getElementById('appCustomerInfo').innerHTML = `รหัส <strong>${b.baseId}</strong> | คุณ <strong>${b.customerName}</strong> (${b.rooms.length} ห้อง, ${b.nights} คืน)`;
+    document.getElementById('discountType').value = 'none';
+    document.getElementById('discountValue').value = 0;
+    recalcApproveModal();
+    document.getElementById('approveModal').style.display = 'flex';
+  }
+
+  function closeApproveModal() { document.getElementById('approveModal').style.display = 'none'; }
+
+  function recalcApproveModal() {
+    const b = allBookings[selectedBookingIdx];
+    const type = document.getElementById('discountType').value;
+    const inputBox = document.getElementById('discountInputBox');
+    const valInput = document.getElementById('discountValue');
+    const hint = document.getElementById('discountLimitHint');
+    let val = Number(valInput.value || 0);
+
+    let totalDiscount = 0;
+    if (type === 'none') {
+      inputBox.style.display = 'none';
+    } else if (type === 'per_room') {
+      inputBox.style.display = 'block';
+      valInput.max = 50;
+      if (val > 50) {
+        val = 50;
+        valInput.value = 50;
+        alert('⚠️ สิทธิ์พนักงาน: ลดรายห้องได้สูงสุดไม่เกิน 50 บาท / ห้อง / คืน');
+      }
+      document.getElementById('discountInputLabel').innerText = `ส่วนลดต่อห้อง/คืน (สูงสุด 50 บ.) [x ${b.rooms.length} ห้อง x ${b.nights} คืน]:`;
+      hint.innerText = '* ล็อกเพดานสูงสุด 50 บาท/ห้อง/คืน (ไม่สามารถลดท้ายบิลซ้อนได้)';
+      totalDiscount = val * b.rooms.length * Number(b.nights);
+    } else if (type === 'lump_sum') {
+      inputBox.style.display = 'block';
+      valInput.max = 200;
+      if (val > 200) {
+        val = 200;
+        valInput.value = 200;
+        alert('⚠️ สิทธิ์พนักงาน: ลดเหมารวมทั้งบิลได้สูงสุดไม่เกิน 200 บาท / บิล');
+      }
+      document.getElementById('discountInputLabel').innerText = 'ส่วนลดเหมารวมทั้งบิล (สูงสุด 200 บาท):';
+      hint.innerText = '* ล็อกเพดานสูงสุด 200 บาท/บิล (ไม่สามารถลดรายห้องซ้อนได้)';
+      totalDiscount = val;
+    }
+
+    const netPrice = Math.max(0, b.totalPrice - totalDiscount);
+    document.getElementById('approveCalcSummary').innerHTML = `
+      ราคาเต็ม: <strong>${b.totalPrice.toLocaleString()}</strong> บ.<br>
+      ส่วนลดรวม: <strong style="color:#d97706;">-${totalDiscount.toLocaleString()}</strong> บ.<br>
+      ยอดสุทธิหลังหักส่วนลด: <strong style="color:#15803d; font-size:15px;">${netPrice.toLocaleString()}</strong> บ.
+    `;
+    document.getElementById('approvePaidInput').value = b.paidAmount > 0 ? Math.min(b.paidAmount, netPrice) : netPrice;
+  }
+
+  async function submitApproveModal() {
+    const b = allBookings[selectedBookingIdx];
+    const type = document.getElementById('discountType').value;
+    const val = Number(document.getElementById('discountValue').value || 0);
+    let totalDiscount = 0;
+    let discountNote = '';
+
+    if (type === 'per_room' && val > 0) {
+      if (val > 50) return alert('ส่วนลดรายห้องเกินเพดาน 50 บาท');
+      totalDiscount = val * b.rooms.length * Number(b.nights);
+      discountNote = `ลดห้องละ ${val} บ./คืน [บันทึกโดย Staff]`;
+    } else if (type === 'lump_sum' && val > 0) {
+      if (val > 200) return alert('ส่วนลดท้ายบิลเกินเพดาน 200 บาท');
+      totalDiscount = val;
+      discountNote = `ลดเหมารวม ${val} บ. [บันทึกโดย Staff]`;
+    }
+
+    const paidAmount = Number(document.getElementById('approvePaidInput').value || 0);
+    newlyActionedIds.add(b.baseId);
+    closeApproveModal();
+    await updateStatus(b.rowNumbers, 'confirmed', paidAmount, totalDiscount, discountNote);
+  }
+
+  async function updateStatus(rowNumbers, newStatus, confirmedPaidAmount, discount, discountNote) {
+    const res = await fetch(`${API_BASE_URL}/api/admin/update`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ pin: currentPin, rowNumbers, newStatus, confirmedPaidAmount, discount, discountNote })
+    });
+    const result = await res.json();
+    if (result.success) loadBookings();
+    else alert(result.message);
+  }

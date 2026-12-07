@@ -477,62 +477,7 @@
     </div>
   </div>
 </div>
-<script>
-  const API_BASE_URL = 'https://onrender.com';
-  const currentPin = sessionStorage.getItem('wg_api_pin') || '';
-
-  let allBookings = [];
-  let selectedBookingIdx = null;
-  let currentPrintDocType = 'receipt';
-  let currentFilter = 'pending';
-  let currentPayFilter = 'all';
-
-  // เก็บเฉพาะรหัสจองที่พนักงานเพิ่งกดสร้าง/อนุมัติในรอบนี้ (เพื่อให้พิมพ์ใบเสร็จได้เฉพาะบิลใหม่)
-  let newlyActionedIds = new Set();
-
-  window.addEventListener('DOMContentLoaded', () => {
-    loadBookings();
-  });
-
-  async function loadBookings() {
-    if (!currentPin) return window.location.replace('login.html');
-    try {
-      const res = await fetch(`${API_BASE_URL}/api/admin/bookings`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ pin: currentPin })
-      });
-      const result = await res.json();
-      if (!result.success) return alert(result.message);
-
-      allBookings = result.bookings;
-      updateSummaryCards(allBookings);
-      const activeCard = document.querySelector(`.status-card.${currentFilter}`);
-      filterBookings(currentFilter, activeCard);
-    } catch (e) {
-      alert('โหลดข้อมูลไม่สำเร็จ: ' + e.message);
-    }
-  }
-
-  function updateSummaryCards(bookings) {
-    document.getElementById('count-pending').innerText = bookings.filter(b => b.status === 'pending').length;
-    document.getElementById('count-confirmed').innerText = bookings.filter(b => b.status === 'confirmed').length;
-    document.getElementById('count-cancelled').innerText = bookings.filter(b => b.status === 'cancelled').length;
-    document.getElementById('count-all').innerText = bookings.length;
-  }
-
-  function toCleanNumber(val) {
-    if (typeof val === 'number') return val;
-    return Number(String(val || 0).replace(/,/g, '').trim()) || 0;
-  }
-
-  function getPaymentCategory(b) {
-    const total = toCleanNumber(b.totalPrice);
-    const discount = toCleanNumber(b.discount);
-    const netPrice = Math.max(0, total - discount);
-    const paid = toCleanNumber(b.paidAmount);
-    return Math.max(0, netPrice - paid) <= 0 ? 'paid' : 'unpaid_or_deposit';
-  }
+  
 <script>
   const API_BASE_URL = 'https://onrender.com';
   const currentPin = sessionStorage.getItem('wg_api_pin') || '';

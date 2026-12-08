@@ -664,11 +664,10 @@ window.addEventListener('DOMContentLoaded', () => {
         body: JSON.stringify({ pin })
       });
       const result = await res.json();
-      if (!result.success) return alert(result.message);
-      
-      currentRole = result.role || 'Admin';
+      if (!result.success) return alert(result.message);currentRole = result.role || 'Admin';
+      const isStaff = (currentRole === 'Employee' || currentRole === 'staff');
       const bannerEl = document.getElementById('paySummaryBanner');
-      if (bannerEl) bannerEl.style.display = (currentRole === 'Employee') ? 'none' : 'flex';
+      if (bannerEl) bannerEl.style.display = isStaff ? 'none' : 'flex';
 
 
       currentPin = pin;

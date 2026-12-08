@@ -184,8 +184,6 @@
         <button class="btn" style="background:#fef08a;color:#854d0e;margin:0;" onclick="goToReportPage()">📊 รายงาน</button>
         <button class="btn" style="background:#fff;color:#1e3a8a;margin:0;" onclick="loadBookings()">🔄 รีเฟรช</button>
       </div>
-
-
     </div>
 
     <div class="status-grid">
@@ -201,11 +199,12 @@
         <div class="label">ยกเลิก</div>
         <div class="count" id="count-cancelled">0</div>
       </div>
-      <div class="status-card all" onclick="filterBookings('all', this)">
-        <div class="label">ทั้งหมด</div>
-        <div class="count" id="count-all">0</div>
+      <div class="status-card" style="border-color:#0284c7; background:#f0f9ff; cursor:pointer;" onclick="goToReportPage()">
+        <div class="label" style="color:#0369a1; font-weight:700;">รายงานประจำวัน</div>
+        <div class="count" style="color:#0284c7;">📋</div>
       </div>
     </div>
+
     <!-- แถบกรองสถานะการชำระเงิน & สรุปยอด -->
     <div id="payFilterSection" style="display:none;">
             <div class="pay-filter-bar">
@@ -665,6 +664,11 @@ window.addEventListener('DOMContentLoaded', () => {
       });
       const result = await res.json();
       if (!result.success) return alert(result.message);
+      
+      currentRole = result.role || 'Admin';
+      const bannerEl = document.getElementById('paySummaryBanner');
+      if (bannerEl) bannerEl.style.display = (currentRole === 'Employee') ? 'none' : 'flex';
+
 
       currentPin = pin;
       allBookings = result.bookings;
@@ -819,7 +823,7 @@ window.addEventListener('DOMContentLoaded', () => {
             ${addExtraBtn}
             ${manageItemsBtn}
             ${b.status !== 'confirmed' ? `<button class="btn btn-confirm" onclick="openApproveModal(${idx})">✅ อนุมัติ</button>` : ''}
-            ${b.status !== 'cancelled' ? `<button class="btn btn-cancel" onclick="cancelBooking(${idx})">❌ ยกเลิก</button>` : ''}
+            ${(b.status !== 'cancelled' && currentRole !== 'Employee') ? `<button class="btn btn-cancel" onclick="cancelBooking(${idx})">❌ ยกเลิก</button>` : ''}
             <button class="btn btn-booking-print" onclick="openPrintModal(${idx}, 'booking')">📄 ใบจอง</button>
             <button class="btn btn-print" onclick="openPrintModal(${idx}, 'receipt')">🖨️ ใบเสร็จ</button>
           </div>

@@ -635,6 +635,7 @@
   const API_BASE_URL = 'https://' + SUB_DOMAIN + '.onrender.com';
 
   let currentPin = sessionStorage.getItem('wg_api_pin') || '';
+  let currentRole = 'Admin';
   let allBookings = [];
   let selectedBookingIdx = null;
   let currentPrintDocType = 'receipt';

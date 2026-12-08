@@ -692,7 +692,9 @@ window.addEventListener('DOMContentLoaded', () => {
     document.getElementById('count-pending').innerText = bookings.filter(b => b.status === 'pending').length;
     document.getElementById('count-confirmed').innerText = bookings.filter(b => b.status === 'confirmed').length;
     document.getElementById('count-cancelled').innerText = bookings.filter(b => b.status === 'cancelled').length;
-    document.getElementById('count-all').innerText = bookings.length;
+    if (document.getElementById('count-all')) {
+    document.getElementById('count-all').innerText = list.length;
+    }
   }
 
     function toCleanNumber(val) {

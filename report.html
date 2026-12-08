@@ -99,6 +99,26 @@
           <input type="month" id="targetMonth" onchange="generateSelectedReports()">
         </div>
       </div>
+      <!-- กล่องรายงานสถานะห้องพักวันนี้ (แสดงครบ 12 ห้องพร้อมพิมพ์) -->
+      <div style="background:#eff6ff; border:1px solid #bfdbfe; border-radius:10px; padding:12px; margin-bottom:14px;">
+        <div style="font-weight:700; color:#1e3a8a; font-size:14.5px; margin-bottom:8px;">
+          🏨 รายงานสถานะห้องพักวันนี้ (เลือกแสดงรายการในตาราง):
+        </div>
+        <div style="display:flex; flex-wrap:wrap; gap:10px;">
+          <label class="sub-item" style="background:#fff; padding:6px 10px; border-radius:6px; border:1px solid #cbd5e1;">
+            <input type="radio" name="roomStatusFilter" value="all" checked onchange="generateSelectedReports()"> แสดงสถานะห้องพักวันนี้ทั้งหมด (12 ห้อง)
+          </label>
+          <label class="sub-item" style="background:#fff; padding:6px 10px; border-radius:6px; border:1px solid #cbd5e1;">
+            <input type="radio" name="roomStatusFilter" value="available" onchange="generateSelectedReports()"> 🟢 เฉพาะห้องว่าง
+          </label>
+          <label class="sub-item" style="background:#fff; padding:6px 10px; border-radius:6px; border:1px solid #cbd5e1;">
+            <input type="radio" name="roomStatusFilter" value="checkout" onchange="generateSelectedReports()"> 🟠 ห้องที่เช็คเอ้าท์วันนี้
+          </label>
+          <label class="sub-item" style="background:#fff; padding:6px 10px; border-radius:6px; border:1px solid #cbd5e1;">
+            <input type="radio" name="roomStatusFilter" value="checkin" onchange="generateSelectedReports()"> 🔵 ห้องที่จะเข้าเช็คอินวันนี้
+          </label>
+        </div>
+      </div>
 
       <!-- กลุ่มที่ 1: รายงานสำหรับ Employee, Admin และ CEO -->
       <div style="font-weight:700; color:#0f172a; font-size:14px;">เลือกหัวข้อรายงานที่ต้องการแสดงผล (ระดับปฏิบัติการ):</div>
@@ -270,6 +290,111 @@
     document.getElementById('printTimestamp').innerText = new Date().toLocaleString('th-TH');
 
     let hasAnyReport = false;
+    
+    // 0. ตารางรายงานสถานะห้องพักวันนี้ (ครบทั้ง 12 ห้อง)
+    const roomFilter = document.querySelector('input[name="roomStatusFilter"]:checked')?.value || 'all';
+    hasAnyReport = true;
+    let roomStatusRows = '';
+    let matchCount = 0;
+
+    ALL_ROOMS.forEach(rId => {
+      // หาบิลที่เกี่ยวข้องกับห้องนี้ในวันที่ targetDate
+      const stayOverBooking = activeBookings.find(b => b.rooms.includes(rId) && b.checkIn < targetDate && b.checkOut > targetDate);
+      const checkInBooking = activeBookings.find(b => b.rooms.includes(rId) && b.checkIn === targetDate);
+      const checkOutBooking = activeBookings.find(b => b.rooms.includes(rId) && b.checkOut === targetDate);
+
+      let isAvailable = true;
+      let reasonText = 'ไม่มีการจอง';
+      let custName = '-';
+      let custPhone = '-';
+      let billStatusHtml = '-';
+      let filterCategory = 'available'; // available | checkout | checkin | stayover
+
+      if (stayOverBooking) {
+        isAvailable = false;
+        reasonText = 'ลูกค้ายังพักอยู่';
+        custName = stayOverBooking.customerName;
+        custPhone = stayOverBooking.phone;
+        const { balance } = getNetAndBalance(stayOverBooking);
+        billStatusHtml = balance > 0 ? `<span style="color:#dc2626;font-weight:700;">ค้างชำระ ${balance.toLocaleString()} บ.</span>` : `<span style="color:#15803d;font-weight:700;">ชำระแล้ว</span>`;
+        filterCategory = 'stayover';
+      } else if (checkInBooking) {
+        isAvailable = false;
+        reasonText = checkOutBooking ? `เช็คอินวันนี้ (ต่อจาก ${checkOutBooking.customerName} เช็คเอาท์)` : 'เช็คอินวันนี้';
+        custName = checkInBooking.customerName;
+        custPhone = checkInBooking.phone;
+        const { balance } = getNetAndBalance(checkInBooking);
+        billStatusHtml = balance > 0 ? `<span style="color:#dc2626;font-weight:700;">ค้างชำระ ${balance.toLocaleString()} บ.</span>` : `<span style="color:#15803d;font-weight:700;">ชำระแล้ว</span>`;
+        filterCategory = 'checkin';
+      } else if (checkOutBooking) {
+        isAvailable = true;
+        reasonText = 'เช็คเอาท์วันนี้';
+        custName = checkOutBooking.customerName;
+        custPhone = checkOutBooking.phone;
+        const { balance } = getNetAndBalance(checkOutBooking);
+        billStatusHtml = balance > 0 ? `<span style="color:#dc2626;font-weight:700;">ค้างชำระ ${balance.toLocaleString()} บ.</span>` : `<span style="color:#15803d;font-weight:700;">ชำระแล้ว</span>`;
+        filterCategory = 'checkout';
+      }
+
+      // กรองตามตัวเลือกที่กด
+      if (roomFilter === 'available' && !isAvailable) return;
+      if (roomFilter === 'checkout' && !checkOutBooking) return;
+      if (roomFilter === 'checkin' && !checkInBooking) return;
+
+      // กรณีเลือกดูเฉพาะ "ห้องที่เช็คเอ้าท์วันนี้" แต่ห้องนั้นมีคนใหม่เข้าเช็คอินต่อทันที ให้โชว์ข้อมูลคนเช็คเอาท์ให้ชัดเจน
+      if (roomFilter === 'checkout' && checkOutBooking) {
+        isAvailable = checkInBooking ? false : true;
+        reasonText = 'เช็คเอาท์วันนี้';
+        custName = checkOutBooking.customerName;
+        custPhone = checkOutBooking.phone;
+        const { balance } = getNetAndBalance(checkOutBooking);
+        billStatusHtml = balance > 0 ? `<span style="color:#dc2626;font-weight:700;">ค้างชำระ ${balance.toLocaleString()} บ.</span>` : `<span style="color:#15803d;font-weight:700;">ชำระแล้ว</span>`;
+      }
+
+      matchCount++;
+      const statusBadge = isAvailable
+        ? `<span style="color:#15803d; font-weight:700;">🟢 ว่าง</span>`
+        : `<span style="color:#dc2626; font-weight:700;">🔴 ไม่ว่าง</span>`;
+
+      roomStatusRows += `
+        <tr>
+          <td class="text-center"><strong>${rId}</strong></td>
+          <td class="text-center">${statusBadge}</td>
+          <td>${reasonText}</td>
+          <td>${custName}</td>
+          <td>${custPhone}</td>
+          <td class="text-center">${billStatusHtml}</td>
+        </tr>
+      `;
+    });
+
+    const filterTitleMap = {
+      all: 'ทั้งหมด (12 ห้อง)',
+      available: 'เฉพาะห้องว่าง',
+      checkout: 'ห้องที่เช็คเอาท์วันนี้',
+      checkin: 'ห้องที่จะเข้าเช็คอินวันนี้'
+    };
+
+    container.innerHTML += `
+      <div class="report-block">
+        <h3>🏨 รายงานสถานะห้องพักวันนี้ (${formatThaiDate(targetDate)}) - ${filterTitleMap[roomFilter]} (${matchCount} ห้อง)</h3>
+        <table>
+          <thead>
+            <tr>
+              <th class="text-center" style="width:70px;">ชื่อห้อง</th>
+              <th class="text-center" style="width:90px;">สถานะ</th>
+              <th>รายละเอียด / สาเหตุ</th>
+              <th>ชื่อลูกค้า</th>
+              <th>เบอร์โทร</th>
+              <th class="text-center">สถานะบิลลูกค้า</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${roomStatusRows || `<tr><td colspan="6" class="text-center" style="color:#64748b;">ไม่มีรายการห้องพักในตัวเลือกนี้</td></tr>`}
+          </tbody>
+        </table>
+      </div>
+    `;
 
     if (document.getElementById('chkCheckInToday').checked) {
       hasAnyReport = true;

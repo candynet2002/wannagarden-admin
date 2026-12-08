@@ -693,7 +693,7 @@ window.addEventListener('DOMContentLoaded', () => {
     document.getElementById('count-confirmed').innerText = bookings.filter(b => b.status === 'confirmed').length;
     document.getElementById('count-cancelled').innerText = bookings.filter(b => b.status === 'cancelled').length;
     if (document.getElementById('count-all')) {
-    document.getElementById('count-all').innerText = list.length;
+    document.getElementById('count-all').innerText = bookings.length;
     }
   }
 
